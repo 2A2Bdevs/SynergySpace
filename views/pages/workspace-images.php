@@ -120,6 +120,7 @@ $workspaceId = $result['workspaceId'] ?? null;
                 action="/SynergySpace/public/workspace-images.php?workspace_id=<?= (int) $workspaceId ?>"
                 enctype="multipart/form-data"
             >
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthSession::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <label for="workspace_image">
                     Select workspace image
                 </label>

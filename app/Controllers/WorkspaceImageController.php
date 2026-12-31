@@ -33,11 +33,19 @@ class WorkspaceImageController
             ];
         }
 
+        if (!$this->imageService->canManage($ownerId, $workspaceId)) {
+            return [
+                'success' => false, 'message' => 'Workspace not found or access denied.',
+                'images' => [], 'workspaceId' => null
+            ];
+        }
+
         $message = '';
         $success = false;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
+                AuthSession::requireCsrf();
                 $this->imageService->upload(
                     $ownerId,
                     $workspaceId,

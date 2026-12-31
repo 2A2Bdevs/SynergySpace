@@ -1,0 +1,68 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../../app/Middleware/AdminMiddleware.php';
+
+AuthSession::start();
+$pageTitle = $pageTitle ?? 'SynergySpace';
+$isAdmin = false;
+try {
+    $currentUser = AuthMiddleware::currentUser();
+    $isLoggedIn = $currentUser !== null;
+    $isAdmin = $isLoggedIn && AdminMiddleware::isAdmin((int) $currentUser['user_id']);
+} catch (Throwable $exception) {
+    error_log('SynergySpace session check failed: ' . get_class($exception));
+    $isLoggedIn = false;
+}
+$baseUrl = '/SynergySpace/public';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Find flexible workspaces, connect with professionals and build projects together.">
+    <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/main.css">
+    <?php if (($pageStylesheet ?? '') === 'auth.css'): ?>
+        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/auth.css">
+    <?php endif; ?>
+    <?php if (($pageStylesheet ?? '') === 'admin.css'): ?>
+        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/admin.css">
+    <?php endif; ?>
+</head>
+<body>
+
+<header class="site-header">
+    <div class="container navbar">
+        <a class="brand" href="<?= $baseUrl ?>/index.php" aria-label="SynergySpace home">
+            <span class="brand-mark" aria-hidden="true">
+                <img src="<?= $baseUrl ?>/assets/images/synergyspace-logo.png" alt="" width="2170" height="725">
+            </span>
+            <span class="brand-name">Synergy<span>Space</span></span>
+        </a>
+
+        <nav class="nav-links" aria-label="Main navigation">
+            <a href="<?= $baseUrl ?>/workspaces.php">Places</a>
+            <a href="<?= $baseUrl ?>/index.php#people">People</a>
+            <a href="<?= $baseUrl ?>/index.php#projects">Projects</a>
+            <a href="<?= $baseUrl ?>/index.php#how-it-works">How it works</a>
+        </nav>
+
+        <div class="nav-actions<?= $isAdmin ? ' nav-actions-admin' : '' ?>">
+            <?php if ($isLoggedIn): ?>
+                <?php if ($isAdmin): ?>
+                    <a class="nav-login admin-link" href="<?= $baseUrl ?>/admin/index.php">Admin</a>
+                <?php endif; ?>
+                <a class="nav-login" href="<?= $baseUrl ?>/profile.php">My profile</a>
+                <form method="POST" action="<?= $baseUrl ?>/logout.php" class="nav-logout">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthSession::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                    <button class="button button-primary" type="submit">Log out</button>
+                </form>
+            <?php else: ?>
+                <a class="nav-login" href="<?= $baseUrl ?>/login.php">Log in</a>
+                <a class="button button-primary" href="<?= $baseUrl ?>/register.php">Create account</a>
+            <?php endif; ?>
+        </div>
+    </div>
+</header>

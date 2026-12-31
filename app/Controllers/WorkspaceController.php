@@ -26,6 +26,7 @@ class WorkspaceController
         }
 
         try {
+            AuthSession::requireCsrf();
             $workspaceId = $this->workspaceService->createWorkspace(
     $ownerId,
     $_POST['title'] ?? '',
@@ -87,6 +88,12 @@ public function details(): array
     $workspace = $this->workspaceService->getWorkspace(
         $workspaceId
     );
+    if ($workspace && $workspace['status'] !== 'published') {
+        $viewer = AuthMiddleware::currentUser();
+        if (!$viewer || (int) $viewer['user_id'] !== (int) $workspace['owner_id']) {
+            $workspace = null;
+        }
+    }
 
     return [
         'success' => $workspace !== null,

@@ -19,6 +19,9 @@ class ProfileController
         $userId = AuthMiddleware::userId();
 
         $profile = $this->profileService->getProfile($userId);
+        if ($profile !== null) {
+            $profile['email'] = (string) ($_SESSION['email'] ?? '');
+        }
 
         return [
             'success' => $profile !== null,
@@ -54,6 +57,7 @@ class ProfileController
         $interestIds = $_POST['interest_ids'] ?? [];
 
         try {
+            AuthSession::requireCsrf();
             $this->profileService->updateProfile(
                 $userId,
                 $fullName,

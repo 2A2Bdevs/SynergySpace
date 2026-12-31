@@ -15,7 +15,9 @@ class User
                 user_id,
                 email,
                 password_hash,
-                account_status
+                account_status,
+                email_verified_at,
+                email_verification_method
              FROM users
              WHERE email = :email
              LIMIT 1'
@@ -37,6 +39,8 @@ class User
                 user_id,
                 email,
                 account_status,
+                email_verified_at,
+                email_verification_method,
                 created_at,
                 updated_at
              FROM users

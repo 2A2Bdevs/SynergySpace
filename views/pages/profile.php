@@ -59,6 +59,7 @@ function profileValue(
     </p>
 
     <form method="POST" action="/SynergySpace/public/profile.php">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthSession::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
 
         <label for="full_name">Full name</label><br>
         <input

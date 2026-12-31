@@ -41,3 +41,15 @@ coverage/
 
 # Database backups
 /database/backups/
+
+
+# Ignore documentation and ZIP folders
+/md files/
+/zip files/
+
+# Ignore ZIP and Markdown files everywhere
+*.zip
+*.md
+
+# Keep the main README
+!README.md

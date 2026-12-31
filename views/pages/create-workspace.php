@@ -148,6 +148,7 @@ $success = $result['success'] ?? false;
         method="POST"
         action="/SynergySpace/public/create-workspace.php"
     >
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthSession::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
 
         <label for="title">
             Workspace title <span class="required">*</span>
