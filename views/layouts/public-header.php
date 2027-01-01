@@ -27,6 +27,9 @@ $baseUrl = '/SynergySpace/public';
     <?php if (($pageStylesheet ?? '') === 'auth.css'): ?>
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/auth.css">
     <?php endif; ?>
+    <?php if (($pageStylesheet ?? '') === 'workspace.css'): ?>
+        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/workspace.css">
+    <?php endif; ?>
     <?php if (($pageStylesheet ?? '') === 'admin.css'): ?>
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/admin.css">
     <?php endif; ?>
@@ -47,6 +50,9 @@ $baseUrl = '/SynergySpace/public';
             <a href="<?= $baseUrl ?>/index.php#people">People</a>
             <a href="<?= $baseUrl ?>/index.php#projects">Projects</a>
             <a href="<?= $baseUrl ?>/index.php#how-it-works">How it works</a>
+            <?php if ($isLoggedIn): ?>
+                <a href="<?= $baseUrl ?>/my-workspaces.php">My workspaces</a>
+            <?php endif; ?>
         </nav>
 
         <div class="nav-actions<?= $isAdmin ? ' nav-actions-admin' : '' ?>">

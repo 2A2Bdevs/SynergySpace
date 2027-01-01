@@ -45,7 +45,8 @@ class WorkspaceController
 
             return [
                 'success' => true,
-                'message' => 'Workspace created successfully. ID: ' . $workspaceId
+                'message' => 'Workspace created successfully. ID: ' . $workspaceId,
+                'workspace_id' => $workspaceId
             ];
 
         } catch (Throwable $exception) {
@@ -59,7 +60,7 @@ class WorkspaceController
 
     public function list(): array
 {
-    $city = $_GET['city'] ?? '';
+    $city = is_string($_GET['city'] ?? null) ? $_GET['city'] : '';
 
     return [
         'success' => true,

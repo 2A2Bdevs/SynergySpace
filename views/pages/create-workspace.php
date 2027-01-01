@@ -132,7 +132,9 @@ $success = $result['success'] ?? false;
 
 <main class="workspace-form">
 
+    <p><a href="/SynergySpace/public/my-workspaces.php">← My workspaces</a></p>
     <h1>Create a Workspace Listing</h1>
+    <p class="help-text">After saving the listing, add its amenities, photos and available dates.</p>
 
     <?php if ($message !== ''): ?>
         <div class="message <?= $success ? 'success' : 'error' ?>">

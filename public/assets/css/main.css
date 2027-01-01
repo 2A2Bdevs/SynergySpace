@@ -516,3 +516,10 @@ h1, h2, h3, p { margin: 0; }
 .nav-actions-admin { gap: 13px; }
 .admin-link { color: #9ee9f9; }
 @media (max-width: 800px) { .nav-actions-admin { flex-wrap: wrap; gap: 9px; } }
+
+/* A signed-in member may have a longer navigation menu. */
+@media (max-width: 1350px) {
+    .navbar { flex-wrap: wrap; gap: 10px 20px; padding-block: 10px; }
+    .nav-links { flex-wrap: wrap; }
+    .nav-actions { flex-wrap: wrap; }
+}

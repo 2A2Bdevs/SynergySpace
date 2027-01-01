@@ -97,6 +97,12 @@ $workspaceId = $result['workspaceId'] ?? null;
 
 <body>
 
+<p><a href="/SynergySpace/public/my-workspaces.php">← My workspaces</a>
+<?php if ($workspaceId): ?>
+    · <a href="/SynergySpace/public/workspace-settings.php?workspace_id=<?= (int) $workspaceId ?>">Amenities and availability</a>
+<?php endif; ?>
+</p>
+
 <div class="container">
 
     <h1>Workspace Images</h1>

@@ -17,6 +17,12 @@ try {
 
     $result = $workspaceController->create();
 
+    if (($result['success'] ?? false) && isset($result['workspace_id'])) {
+        AuthSession::flash('Workspace created. Add amenities, photos and availability below.', true);
+        header('Location: /SynergySpace/public/workspace-settings.php?workspace_id=' . (int) $result['workspace_id'], true, 303);
+        exit;
+    }
+
     require_once __DIR__ . '/../views/pages/create-workspace.php';
 
 } catch (Throwable $exception) {

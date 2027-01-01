@@ -39,6 +39,7 @@ function profileValue(
 </head>
 <body>
 
+<p><a href="/SynergySpace/public/index.php">Home</a> · <a href="/SynergySpace/public/my-workspaces.php">My workspaces</a></p>
 <h1>My SynergySpace Profile</h1>
 
 <?php if ($message !== ''): ?>
