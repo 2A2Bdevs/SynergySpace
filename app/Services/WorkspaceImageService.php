@@ -130,6 +130,12 @@ class WorkspaceImageService
         }
     }
 
+    public function canManage(int $ownerId, int $workspaceId): bool
+    {
+        $workspace = $this->workspaceModel->findById($workspaceId);
+        return $workspace !== null && (int) $workspace['owner_id'] === $ownerId;
+    }
+
     public function getImages(int $workspaceId): array
     {
         return $this->imageModel->getForWorkspace($workspaceId);

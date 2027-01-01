@@ -30,27 +30,27 @@ class AuthService
         $fullName = trim($fullName);
         $email = strtolower(trim($email));
 
-        if ($fullName === '') {
+        if ($fullName === '' || (function_exists('mb_strlen') ? mb_strlen($fullName) : strlen($fullName)) > 120) {
             throw new InvalidArgumentException(
-                'Full name is required.'
+                'Enter a full name of no more than 120 characters.'
             );
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new InvalidArgumentException(
                 'Enter a valid email address.'
             );
         }
 
-        if (strlen($password) < 8) {
+        if (strlen($password) < 8 || strlen($password) > 72 || strpos($password, "\0") !== false) {
             throw new InvalidArgumentException(
-                'Password must contain at least 8 characters.'
+                'Enter a password between 8 and 72 bytes.'
             );
         }
 
         if ($this->userModel->findByEmail($email)) {
             throw new InvalidArgumentException(
-                'An account with this email already exists.'
+                'Unable to create an account with this email. You can try logging in.'
             );
         }
 
@@ -112,13 +112,7 @@ class AuthService
             );
         }
 
-        if ($user['account_status'] !== 'active') {
-            throw new InvalidArgumentException(
-                'This account is not active.'
-            );
-        }
-
-        if (!password_verify($password, $user['password_hash'])) {
+        if (!password_verify($password, $user['password_hash']) || $user['account_status'] !== 'active') {
             throw new InvalidArgumentException(
                 'Invalid email or password.'
             );

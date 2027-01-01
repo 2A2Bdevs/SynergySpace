@@ -97,6 +97,12 @@ $workspaceId = $result['workspaceId'] ?? null;
 
 <body>
 
+<p><a href="/SynergySpace/public/my-workspaces.php">← My workspaces</a>
+<?php if ($workspaceId): ?>
+    · <a href="/SynergySpace/public/workspace-settings.php?workspace_id=<?= (int) $workspaceId ?>">Amenities and availability</a>
+<?php endif; ?>
+</p>
+
 <div class="container">
 
     <h1>Workspace Images</h1>
@@ -120,6 +126,7 @@ $workspaceId = $result['workspaceId'] ?? null;
                 action="/SynergySpace/public/workspace-images.php?workspace_id=<?= (int) $workspaceId ?>"
                 enctype="multipart/form-data"
             >
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthSession::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <label for="workspace_image">
                     Select workspace image
                 </label>

@@ -39,6 +39,7 @@ function profileValue(
 </head>
 <body>
 
+<p><a href="/SynergySpace/public/index.php">Home</a> · <a href="/SynergySpace/public/my-workspaces.php">My workspaces</a> · <a href="/SynergySpace/public/my-bookings.php">My bookings</a> · <a href="/SynergySpace/public/booking-requests.php">Booking requests</a></p>
 <h1>My SynergySpace Profile</h1>
 
 <?php if ($message !== ''): ?>
@@ -59,6 +60,7 @@ function profileValue(
     </p>
 
     <form method="POST" action="/SynergySpace/public/profile.php">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthSession::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
 
         <label for="full_name">Full name</label><br>
         <input

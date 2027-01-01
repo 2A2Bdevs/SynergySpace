@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 
-session_start();
+require_once __DIR__ . '/../app/Helpers/AuthSession.php';
+AuthSession::start();
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../app/Controllers/WorkspaceController.php';
@@ -15,6 +16,12 @@ try {
     );
 
     $result = $workspaceController->create();
+
+    if (($result['success'] ?? false) && isset($result['workspace_id'])) {
+        AuthSession::flash('Workspace created. Add amenities, photos and availability below.', true);
+        header('Location: /SynergySpace/public/workspace-settings.php?workspace_id=' . (int) $result['workspace_id'], true, 303);
+        exit;
+    }
 
     require_once __DIR__ . '/../views/pages/create-workspace.php';
 

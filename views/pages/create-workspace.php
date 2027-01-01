@@ -132,7 +132,9 @@ $success = $result['success'] ?? false;
 
 <main class="workspace-form">
 
+    <p><a href="/SynergySpace/public/my-workspaces.php">← My workspaces</a></p>
     <h1>Create a Workspace Listing</h1>
+    <p class="help-text">After saving the listing, add its amenities, photos and available dates.</p>
 
     <?php if ($message !== ''): ?>
         <div class="message <?= $success ? 'success' : 'error' ?>">
@@ -148,6 +150,7 @@ $success = $result['success'] ?? false;
         method="POST"
         action="/SynergySpace/public/create-workspace.php"
     >
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthSession::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
 
         <label for="title">
             Workspace title <span class="required">*</span>
@@ -242,7 +245,7 @@ $success = $result['success'] ?? false;
         </div>
 
         <label for="hourly_rate">
-            Hourly rate
+            Hourly rate (per person)
         </label>
 
         <input
@@ -255,7 +258,7 @@ $success = $result['success'] ?? false;
         >
 
         <label for="daily_rate">
-            Daily rate
+            Daily rate (per person, uninterrupted full day)
         </label>
 
         <input
@@ -268,7 +271,7 @@ $success = $result['success'] ?? false;
         >
 
         <label for="monthly_rate">
-            Monthly rate
+            Monthly rate (display only for now)
         </label>
 
         <input
@@ -281,7 +284,7 @@ $success = $result['success'] ?? false;
         >
 
         <label for="capacity">
-            Capacity <span class="required">*</span>
+            Shared capacity (maximum people at the same time) <span class="required">*</span>
         </label>
 
         <input

@@ -26,6 +26,7 @@ class WorkspaceController
         }
 
         try {
+            AuthSession::requireCsrf();
             $workspaceId = $this->workspaceService->createWorkspace(
     $ownerId,
     $_POST['title'] ?? '',
@@ -44,7 +45,8 @@ class WorkspaceController
 
             return [
                 'success' => true,
-                'message' => 'Workspace created successfully. ID: ' . $workspaceId
+                'message' => 'Workspace created successfully. ID: ' . $workspaceId,
+                'workspace_id' => $workspaceId
             ];
 
         } catch (Throwable $exception) {
@@ -58,7 +60,7 @@ class WorkspaceController
 
     public function list(): array
 {
-    $city = $_GET['city'] ?? '';
+    $city = is_string($_GET['city'] ?? null) ? $_GET['city'] : '';
 
     return [
         'success' => true,
@@ -87,6 +89,12 @@ public function details(): array
     $workspace = $this->workspaceService->getWorkspace(
         $workspaceId
     );
+    if ($workspace && $workspace['status'] !== 'published') {
+        $viewer = AuthMiddleware::currentUser();
+        if (!$viewer || (int) $viewer['user_id'] !== (int) $workspace['owner_id']) {
+            $workspace = null;
+        }
+    }
 
     return [
         'success' => $workspace !== null,

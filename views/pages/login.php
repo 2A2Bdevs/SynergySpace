@@ -1,49 +1,35 @@
 <?php
-$message = $result['message'] ?? '';
+$escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+$email = is_string($_POST['email'] ?? null) ? $_POST['email'] : '';
 ?>
+<main class="auth-shell">
+    <div class="auth-visual">
+        <div class="auth-visual-content">
+            <p class="auth-eyebrow">Cowork · Connect · Collaborate</p>
+            <h2>Welcome back to your workspace.</h2>
+            <p>Discover new opportunities, connect with your community, and keep your projects moving.</p>
+        </div>
+    </div>
+    <section class="auth-card" aria-labelledby="login-title">
+        <p class="auth-eyebrow">Welcome back</p>
+        <h1 id="login-title">Log in to SynergySpace</h1>
+        <p class="auth-description">Enter your email and password to continue.</p>
+        <?php if (!empty($result['message'])): ?>
+            <div class="auth-message error" role="alert"><?= $escape($result['message']) ?></div>
+        <?php endif; ?>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login | SynergySpace</title>
-</head>
-<body>
+        <form method="POST" action="login.php" class="auth-form">
+            <input type="hidden" name="csrf_token" value="<?= $escape(AuthSession::csrfToken()) ?>">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com"
+                   value="<?= $escape($email) ?>" maxlength="150" required>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password"
+                   placeholder="Enter your password" required>
 
-<h1>Login to SynergySpace</h1>
+            <button class="button button-primary auth-submit" type="submit">Log in <span aria-hidden="true">→</span></button>
+        </form>
 
-<?php if ($message !== ''): ?>
-    <p style="color: red;">
-        <?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?>
-    </p>
-<?php endif; ?>
-
-<form method="POST" action="/SynergySpace/public/login.php">
-
-    <label for="email">Email address</label><br>
-    <input
-        type="email"
-        id="email"
-        name="email"
-        required
-    >
-
-    <br><br>
-
-    <label for="password">Password</label><br>
-    <input
-        type="password"
-        id="password"
-        name="password"
-        required
-    >
-
-    <br><br>
-
-    <button type="submit">Login</button>
-
-</form>
-
-</body>
-</html>
+        <p class="auth-switch">New to SynergySpace? <a href="register.php">Create account</a></p>
+    </section>
+</main>

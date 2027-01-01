@@ -1,0 +1,42 @@
+<?php
+declare(strict_types=1);
+
+$pageTitle = 'My Workspaces | SynergySpace';
+$pageStylesheet = 'workspace.css';
+$e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+require __DIR__ . '/../layouts/public-header.php';
+?>
+<main class="ws-page">
+  <div class="container ws-container">
+    <div class="ws-heading">
+      <div><h1>My workspaces</h1><p>Manage your listings, photos, amenities and operating hours.</p></div>
+      <div class="ws-actions"><a class="button button-secondary" href="<?= $baseUrl ?>/booking-requests.php">Booking requests</a><a class="button button-primary" href="<?= $baseUrl ?>/create-workspace.php">+ Create workspace</a></div>
+    </div>
+    <?php if (!$workspaces): ?>
+      <section class="ws-panel ws-empty">
+        <h2>No workspaces yet</h2>
+        <p>Create your first listing to start sharing a workspace.</p>
+        <a class="button button-primary" href="<?= $baseUrl ?>/create-workspace.php">Create a listing</a>
+      </section>
+    <?php else: ?>
+      <div class="ws-list">
+        <?php foreach ($workspaces as $workspace): ?>
+          <?php $id = (int) $workspace['workspace_id']; ?>
+          <article class="ws-panel ws-listing">
+            <span class="ws-chip <?= $workspace['status'] === 'published' ? 'ws-green' : 'ws-neutral' ?>"><?= $e(ucfirst($workspace['status'])) ?></span>
+            <h2><?= $e($workspace['title']) ?></h2>
+            <p class="ws-muted"><?= $e(ucfirst($workspace['workspace_type'])) ?> · <?= $e($workspace['city']) ?> · Capacity <?= (int) $workspace['capacity'] ?></p>
+            <p class="ws-description"><?= $e($workspace['description']) ?></p>
+            <div class="ws-actions">
+              <a class="button button-primary" href="<?= $baseUrl ?>/workspace-settings.php?workspace_id=<?= $id ?>">Manage amenities &amp; hours</a>
+              <a class="button button-secondary" href="<?= $baseUrl ?>/booking-requests.php?workspace_id=<?= $id ?>">Booking requests</a>
+              <a class="button button-secondary" href="<?= $baseUrl ?>/workspace-images.php?workspace_id=<?= $id ?>">Photos</a>
+              <a class="ws-link" href="<?= $baseUrl ?>/workspace-details.php?id=<?= $id ?>">View listing ↗</a>
+            </div>
+          </article>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </div>
+</main>
+<?php require __DIR__ . '/../layouts/footer.php'; ?>
