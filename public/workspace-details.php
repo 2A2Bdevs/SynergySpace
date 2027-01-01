@@ -11,7 +11,7 @@ try {
     $controller = new WorkspaceController(new WorkspaceService($database));
     $result = $controller->details();
     $viewer = AuthMiddleware::currentUser();
-    $window = WorkspaceSchedule::window($_GET['from'] ?? null);
+    $window = WorkspaceSchedule::window($_GET['from'] ?? null, 7);
     $images = [];
     if ($result['workspace']) {
         $id = (int) $result['workspace']['workspace_id'];

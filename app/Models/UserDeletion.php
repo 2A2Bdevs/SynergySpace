@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Builds an explicit deletion plan for the project's current 28-table schema.
+ * Builds an explicit deletion plan for the project's current 29-table schema.
  * Identifiers used here are all hard-coded; only numeric IDs are parameterized.
  */
 class UserDeletion
@@ -132,6 +132,7 @@ class UserDeletion
             'user_interests' => self::inScope('user_id', $user),
             'workspace_amenities' => $workspace,
             'workspace_availability' => $workspace,
+            'workspace_opening_hours' => $workspace,
             'project_required_skills' => $project,
             'project_members' => self::orScope(self::inScope('user_id', $user), $project),
             'conversation_members' => self::orScope(self::inScope('user_id', $user), $conversation),
@@ -203,7 +204,8 @@ class UserDeletion
             ],
             'workspaces' => [
                 'workspace_images.workspace_id' => 'CASCADE', 'workspace_amenities.workspace_id' => 'CASCADE',
-                'workspace_availability.workspace_id' => 'CASCADE', 'bookings.workspace_id' => null,
+                'workspace_availability.workspace_id' => 'CASCADE', 'workspace_opening_hours.workspace_id' => 'CASCADE',
+                'bookings.workspace_id' => null,
                 'connections.workspace_id' => null, 'reviews.workspace_id' => null
             ],
             'bookings' => [
@@ -220,7 +222,7 @@ class UserDeletion
         ];
         $affectedTables = array_merge(array_keys($expected), [
             'user_profiles', 'user_roles', 'user_skills', 'user_interests', 'user_email_verifications',
-            'workspace_images', 'workspace_amenities', 'workspace_availability', 'payments',
+            'workspace_images', 'workspace_amenities', 'workspace_availability', 'workspace_opening_hours', 'payments',
             'connections', 'conversation_members', 'messages', 'project_required_skills',
             'project_members', 'project_applications', 'reviews', 'notifications',
             'user_interactions', 'recommendations'
@@ -249,7 +251,7 @@ class UserDeletion
         foreach ($expected as $parent => $children) {
             foreach ($children as $child => $rule) {
                 if ($rule !== null && ($seen[$parent][$child] ?? null) !== $rule) {
-                    throw new DomainException('Expected ' . $rule . ' constraint missing for ' . $child . '. Check the Phase 1–3 relationship definitions.');
+                    throw new DomainException('Expected ' . $rule . ' constraint missing for ' . $child . '. Check the Phase 1–5 relationship definitions.');
                 }
             }
         }

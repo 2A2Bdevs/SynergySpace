@@ -46,6 +46,9 @@ try {
     $wInsert = "INSERT INTO workspaces (owner_id, title, description, workspace_type, address, city, status) VALUES (?, ?, 'Test fixture', 'desk', 'Test', 'Test city', 'published')";
     $ownedWorkspace = adminTestInsert($db, $wInsert, [$target, 'Temporary owned workspace']);
     $otherWorkspace = adminTestInsert($db, $wInsert, [$other, 'Temporary unrelated workspace']);
+    $hourSql = "INSERT INTO workspace_opening_hours (workspace_id, day_of_week, effective_from, start_time, end_time) VALUES (?, 1, '2030-01-01', '09:00:00', '17:00:00')";
+    adminTestInsert($db, $hourSql, [$ownedWorkspace]);
+    adminTestInsert($db, $hourSql, [$otherWorkspace]);
     $bInsert = "INSERT INTO bookings (workspace_id, tenant_id, booking_date, start_time, end_time) VALUES (?, ?, '2030-01-01', '09:00:00', '10:00:00')";
     $ownedBooking = adminTestInsert($db, $bInsert, [$ownedWorkspace, $other]);
     $targetBooking = adminTestInsert($db, $bInsert, [$otherWorkspace, $target]);
@@ -77,10 +80,13 @@ try {
     adminTestCheck($plan['counts']['payments'] === 2, 'related payment records included');
     adminTestCheck($plan['other_tenant_bookings'] === 1, 'other tenant booking flagged');
     adminTestCheck($plan['detached_payments'] === 1, 'unrelated payment preserved with confirmer cleared');
+    adminTestCheck($plan['counts']['workspace_opening_hours'] === 1, 'weekly hours included in preview');
     $model->execute($target, $plan);
     adminTestCheck(adminTestCount($db, 'SELECT COUNT(*) FROM users WHERE user_id = ?', [$target]) === 0, 'target deleted');
     adminTestCheck(adminTestCount($db, 'SELECT COUNT(*) FROM users WHERE user_id = ?', [$other]) === 1, 'other user kept');
     adminTestCheck(adminTestCount($db, 'SELECT COUNT(*) FROM workspaces WHERE workspace_id = ?', [$otherWorkspace]) === 1, 'other workspace kept');
+    adminTestCheck(adminTestCount($db, 'SELECT COUNT(*) FROM workspace_opening_hours WHERE workspace_id = ?', [$ownedWorkspace]) === 0, 'weekly hours cascaded');
+    adminTestCheck(adminTestCount($db, 'SELECT COUNT(*) FROM workspace_opening_hours WHERE workspace_id = ?', [$otherWorkspace]) === 1, 'other weekly hours kept');
     adminTestCheck(adminTestCount($db, 'SELECT COUNT(*) FROM bookings WHERE booking_id = ?', [$keptBooking]) === 1, 'unrelated booking kept');
     adminTestCheck(adminTestCount($db, 'SELECT COUNT(*) FROM payments WHERE payment_id = ? AND confirmed_by IS NULL', [$keptPayment]) === 1, 'unrelated payment kept and confirmer cleared');
     adminTestCheck(adminTestCount($db, 'SELECT COUNT(*) FROM projects WHERE project_id = ?', [$keptProject]) === 1, 'other project kept');

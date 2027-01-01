@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 $workspace = $result['workspace'] ?? null;
 $amenities = $result['amenities'] ?? [];
-$slots = $result['slots'] ?? [];
+$weekly = $result['weekly'] ?? [];
+$preview = $result['effective_days'] ?? [];
 $e = static fn(mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $pageTitle = $workspace ? $workspace['title'] . ' | SynergySpace' : 'Workspace Details | SynergySpace';
 $pageStylesheet = 'workspace.css';
@@ -66,26 +67,27 @@ require __DIR__ . '/../layouts/public-header.php';
                 <button class="button button-secondary" type="submit">Show dates</button>
               </form>
             </div>
-            <?php if (!$slots): ?>
-              <p class="ws-empty-inline">No hours have been listed for these dates.</p>
-            <?php else: ?>
-              <div class="ws-table-wrap">
-                <table class="ws-table">
-                  <thead><tr><th>Date</th><th>Hours</th><th>Status</th></tr></thead>
-                  <tbody>
-                  <?php foreach ($slots as $slot): ?>
-                    <tr><td><?= $e($slot['available_date']) ?></td>
-                    <td><?= $e(substr($slot['start_time'], 0, 5)) ?> – <?= $e(substr($slot['end_time'], 0, 5)) ?></td>
-                    <td><span class="ws-chip <?= $slot['status'] === 'available' ? 'ws-green' : 'ws-neutral' ?>"><?= $slot['status'] === 'available' ? 'Scheduled open' : 'Blocked' ?></span></td></tr>
-                  <?php endforeach; ?>
-                  </tbody>
-                </table>
-              </div>
-            <?php endif; ?>
+            <?php require __DIR__ . '/../components/workspace-effective-hours.php'; ?>
             <p class="ws-help">These are the owner's scheduled hours, not a confirmed reservation or a live capacity check. Online booking is not enabled yet.</p>
           </section>
         </div>
         <aside class="ws-stack">
+          <section class="ws-panel">
+            <h2>Regular opening hours</h2>
+            <?php $weeklyByDay = array_column($weekly, null, 'day_of_week'); ?>
+            <?php if (!$weekly): ?>
+              <p class="ws-muted">No regular hours set. Check the dated schedule for special openings.</p>
+            <?php else: ?>
+              <p class="ws-muted">From <?= $e($weekly[0]['effective_from']) ?> · Workspace local time</p>
+              <dl class="ws-weekly-summary">
+                <?php foreach (WorkspaceSchedule::DAY_NAMES as $day => $dayName): ?>
+                  <?php $row = $weeklyByDay[$day] ?? null; ?>
+                  <div><dt><?= $e($dayName) ?></dt><dd><?= $row ? $e(substr($row['start_time'], 0, 5) . ' – ' . substr($row['end_time'], 0, 5)) : 'Closed' ?></dd></div>
+                <?php endforeach; ?>
+              </dl>
+              <p class="ws-help">Special dates can change these regular hours.</p>
+            <?php endif; ?>
+          </section>
           <section class="ws-panel">
             <h2>Rates</h2>
             <dl class="ws-rates">

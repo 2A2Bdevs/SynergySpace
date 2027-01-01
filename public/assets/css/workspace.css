@@ -88,3 +88,32 @@
   .ws-heading { gap: 12px; }
   .ws-table th, .ws-table td { padding: 9px; }
 }
+
+/* Phase 5B: recurring weekly hours and one-off exceptions. */
+.ws-settings-grid:has(.ws-weekly-panel) { grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); }
+.ws-weekly-panel { overflow: hidden; }
+.ws-saved-note { color: #34527a; margin-top: 10px; font-size: .84rem; }
+.ws-weekly-controls { display: grid; gap: 10px; width: 100%; }
+.ws-weekly-controls > label { display: grid; gap: 4px; font-size: .88rem; font-weight: 600; max-width: 220px; }
+.ws-date-input, .ws-weekly-table input[type="time"] {
+    color: var(--ink); font: inherit; background: white; border: 1px solid #cbd8eb; border-radius: 7px; padding: 7px; min-width: 0;
+}
+.ws-weekly-table { width: 100%; }
+.ws-weekly-table .ws-table th, .ws-weekly-table .ws-table td { padding: 8px 6px; }
+.ws-weekly-table input[type="time"] { width: 100%; min-width: 88px; }
+.ws-weekly-table input[type="checkbox"], .ws-inline-check input { accent-color: var(--blue); width: 17px; height: 17px; }
+.ws-small-button { background: #eff5ff; color: #1b51a4; padding: 6px 9px; border: 1px solid #ccdefb; border-radius: 6px; font-size: .78rem; font-weight: 600; }
+.ws-small-button:hover { background: #dbe9ff; }
+.ws-actions[hidden] { display: none; }
+.ws-inline-check { display: flex !important; align-items: center; gap: 9px !important; }
+.ws-fields .ws-inline-check input { flex: 0 0 17px; padding: 0; }
+.ws-exception-grid { margin-top: 20px; }
+.ws-exception-grid .ws-schedule { margin-top: 0; }
+.ws-effective-table { margin-top: 10px; }
+.ws-effective-table td small { color: var(--muted); font-size: .78rem; }
+.ws-intervals { display: flex; gap: 5px; flex-wrap: wrap; }
+.ws-weekly-summary { margin: 12px 0; font-size: .9rem; }
+.ws-weekly-summary div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #edf1f7; }
+.ws-weekly-summary dt { color: var(--muted); }
+.ws-weekly-summary dd { margin: 0; font-weight: 600; }
+@media(max-width: 1000px) { .ws-settings-grid:has(.ws-weekly-panel) { grid-template-columns: 1fr; } }

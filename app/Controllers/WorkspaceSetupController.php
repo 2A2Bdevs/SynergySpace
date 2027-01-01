@@ -40,12 +40,16 @@ class WorkspaceSetupController
                         $this->service->saveAmenities($ownerId, $id, $_POST['amenity_ids'] ?? []);
                         $message = 'Amenities saved.';
                         break;
+                    case 'weekly_hours':
+                        $this->service->saveWeeklyHours($ownerId, $id, $_POST['week'] ?? null, $this->field('effective_from'));
+                        $message = 'Regular weekly opening hours saved.';
+                        break;
                     case 'add_slots':
                         $first = $this->field('first_date');
                         $count = $this->service->addSlots($ownerId, $id, $first, $this->field('last_date'),
-                            $this->field('start_time'), $this->field('end_time'), $this->field('status'));
+                            $this->field('start_time'), $this->field('end_time'), $this->field('status'), $this->field('full_day') === '1');
                         $window = WorkspaceSchedule::window($first);
-                        $message = $count . ' time slot(s) saved.';
+                        $message = $count . ' dated exception(s) saved.';
                         break;
                     case 'remove_slot':
                         $slotId = filter_var($this->field('slot_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -53,7 +57,7 @@ class WorkspaceSetupController
                             throw new InvalidArgumentException('Invalid time slot.');
                         }
                         $this->service->removeSlot($ownerId, $id, $slotId);
-                        $message = 'Time slot removed.';
+                        $message = 'Exception removed.';
                         break;
                     default:
                         throw new InvalidArgumentException('Unknown action.');

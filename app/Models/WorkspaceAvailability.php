@@ -16,16 +16,35 @@ class WorkspaceAvailability
         return $statement->fetchAll();
     }
 
-    // A touching boundary is allowed; any overlapping interval is not.
-    public function overlaps(int $workspaceId, string $date, string $start, string $end): bool
+    // Adjacent periods are allowed. In Phase 5B only same-status exceptions
+    // conflict; a blocked period may overlap a special opening.
+    public function overlaps(int $workspaceId, string $date, string $start, string $end, ?string $status = null): bool
     {
-        $statement = $this->database->prepare(
-            'SELECT availability_id FROM workspace_availability
-             WHERE workspace_id = ? AND available_date = ? AND start_time < ? AND end_time > ?
-             LIMIT 1 FOR UPDATE'
-        );
-        $statement->execute([$workspaceId, $date, $end, $start]);
+        $sql = 'SELECT availability_id FROM workspace_availability
+                WHERE workspace_id = ? AND available_date = ? AND start_time < ? AND end_time > ?';
+        $params = [$workspaceId, $date, $end, $start];
+        if ($status !== null) {
+            $sql .= ' AND status = ?';
+            $params[] = $status;
+        }
+        $statement = $this->database->prepare($sql . ' LIMIT 1 FOR UPDATE');
+        $statement->execute($params);
         return $statement->fetchColumn() !== false;
+    }
+
+    public function protectedBookings(int $workspaceId, string $from, ?string $through = null): array
+    {
+        $sql = "SELECT booking_id, booking_date, start_time, end_time FROM bookings
+                WHERE workspace_id = ? AND booking_date >= ?
+                AND booking_status IN ('pending','approved','active')";
+        $params = [$workspaceId, $from];
+        if ($through !== null) {
+            $sql .= ' AND booking_date <= ?';
+            $params[] = $through;
+        }
+        $statement = $this->database->prepare($sql . ' ORDER BY booking_date, start_time, booking_id FOR UPDATE');
+        $statement->execute($params);
+        return $statement->fetchAll();
     }
 
     public function hasReservedTime(int $workspaceId, string $date, string $start, string $end): bool

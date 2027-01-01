@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../Models/Workspace.php';
 require_once __DIR__ . '/../Models/WorkspaceAmenity.php';
 require_once __DIR__ . '/../Models/WorkspaceAvailability.php';
+require_once __DIR__ . '/../Models/WorkspaceOpeningHours.php';
 require_once __DIR__ . '/WorkspaceSchedule.php';
 require_once __DIR__ . '/EmailService.php';
 
@@ -12,12 +13,14 @@ class WorkspaceSetupService
     private Workspace $workspaces;
     private WorkspaceAmenity $amenities;
     private WorkspaceAvailability $availability;
+    private WorkspaceOpeningHours $openingHours;
 
     public function __construct(private PDO $database)
     {
         $this->workspaces = new Workspace($database);
         $this->amenities = new WorkspaceAmenity($database);
         $this->availability = new WorkspaceAvailability($database);
+        $this->openingHours = new WorkspaceOpeningHours($database);
     }
 
     public function ownerWorkspaces(int $ownerId): array
@@ -35,16 +38,20 @@ class WorkspaceSetupService
             'workspace' => $workspace,
             'catalog' => $this->amenities->catalog(),
             'amenities' => $this->amenities->forWorkspace($workspaceId),
+            'weekly' => $this->openingHours->forWorkspace($workspaceId),
             'slots' => $this->availability->forDates($workspaceId, $window['from'], $window['through'])
         ];
     }
 
-    // Only call after the existing public-details visibility check succeeds.
+    // Owner and public views use the same schedule calculation.
     public function publicInformation(int $workspaceId, array $window): array
     {
+        $weekly = $this->openingHours->forWorkspace($workspaceId);
+        $exceptions = $this->availability->forDates($workspaceId, $window['from'], $window['through']);
         return [
             'amenities' => $this->amenities->forWorkspace($workspaceId),
-            'slots' => $this->availability->forDates($workspaceId, $window['from'], $window['through'])
+            'weekly' => $weekly,
+            'effective_days' => WorkspaceSchedule::effectiveDays($window, $weekly, $exceptions)
         ];
     }
 
@@ -108,18 +115,40 @@ class WorkspaceSetupService
         });
     }
 
+    public function saveWeeklyHours(int $ownerId, int $workspaceId, mixed $input, string $effectiveFrom): void
+    {
+        $rows = WorkspaceSchedule::weeklyRows($input, $effectiveFrom);
+        $this->mutate($ownerId, $workspaceId, function () use ($workspaceId, $rows): void {
+            $bookings = $this->availability->protectedBookings($workspaceId, WorkspaceSchedule::today()->format('Y-m-d'));
+            if ($bookings) {
+                $first = $bookings[0]['booking_date'];
+                $last = $bookings[count($bookings) - 1]['booking_date'];
+                $exceptions = $this->availability->forDates($workspaceId, $first, $last);
+                foreach ($bookings as $booking) {
+                    $hours = WorkspaceSchedule::effectiveHours($booking['booking_date'], $rows, $exceptions);
+                    if (!WorkspaceSchedule::covers($hours, $booking['start_time'], $booking['end_time'])) {
+                        throw new DomainException('The change would leave booking #' . $booking['booking_id']
+                            . ' outside scheduled hours on ' . $booking['booking_date'] . '. Existing hours were kept.');
+                    }
+                }
+            }
+            $this->openingHours->replace($workspaceId, $rows);
+        });
+    }
+
     public function addSlots(int $ownerId, int $workspaceId, string $first, string $last,
-        string $start, string $end, string $status): int
+        string $start, string $end, string $status, bool $fullDay = false): int
     {
         $dates = WorkspaceSchedule::dates($first, $last);
-        [$start, $end] = WorkspaceSchedule::timeRange($start, $end);
+        [$start, $end] = $fullDay ? ['00:00:00', '24:00:00'] : WorkspaceSchedule::timeRange($start, $end);
         if (!in_array($status, ['available', 'blocked'], true)) {
-            throw new InvalidArgumentException('Select available or blocked.');
+            throw new InvalidArgumentException('Select special opening or blocked.');
         }
         return $this->mutate($ownerId, $workspaceId, function () use ($workspaceId, $dates, $start, $end, $status): int {
             foreach ($dates as $date) {
-                if ($this->availability->overlaps($workspaceId, $date, $start, $end)) {
-                    throw new DomainException('An existing time slot overlaps on ' . $date . '. No dates were added.');
+                // Opposite statuses may overlap: blocked takes priority in effectiveHours().
+                if ($this->availability->overlaps($workspaceId, $date, $start, $end, $status)) {
+                    throw new DomainException('An existing exception of the same type overlaps on ' . $date . '. No dates were added.');
                 }
                 if ($status === 'blocked' && $this->availability->hasReservedTime($workspaceId, $date, $start, $end)) {
                     throw new DomainException('There is a pending or confirmed booking on ' . $date . '. No dates were added.');
@@ -135,12 +164,22 @@ class WorkspaceSetupService
         $this->mutate($ownerId, $workspaceId, function () use ($workspaceId, $slotId): void {
             $slot = $this->availability->lockSlot($workspaceId, $slotId);
             if (!$slot) {
-                throw new DomainException('This time slot does not exist in your workspace.');
+                throw new DomainException('This exception does not exist in your workspace.');
             }
-            if ($slot['status'] === 'available' && $this->availability->hasReservedTime(
-                $workspaceId, $slot['available_date'], $slot['start_time'], $slot['end_time']
-            )) {
-                throw new DomainException('A pending or confirmed booking overlaps this slot. Resolve the booking first.');
+            if ($slot['status'] === 'available') {
+                $date = $slot['available_date'];
+                $bookings = $this->availability->protectedBookings($workspaceId, $date, $date);
+                $exceptions = array_values(array_filter(
+                    $this->availability->forDates($workspaceId, $date, $date),
+                    static fn(array $row): bool => (int) $row['availability_id'] !== $slotId
+                ));
+                $hours = WorkspaceSchedule::effectiveHours($date, $this->openingHours->forWorkspace($workspaceId), $exceptions);
+                foreach ($bookings as $booking) {
+                    if ($booking['start_time'] < $slot['end_time'] && $booking['end_time'] > $slot['start_time']
+                        && !WorkspaceSchedule::covers($hours, $booking['start_time'], $booking['end_time'])) {
+                        throw new DomainException('Removing this special opening would leave an existing booking outside scheduled hours.');
+                    }
+                }
             }
             $this->availability->remove($workspaceId, $slotId);
         });
