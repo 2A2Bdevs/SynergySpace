@@ -10,7 +10,7 @@ require __DIR__ . '/../layouts/public-header.php';
   <div class="container ws-container">
     <div class="ws-heading">
       <div><h1>My workspaces</h1><p>Manage your listings, photos, amenities and operating hours.</p></div>
-      <a class="button button-primary" href="<?= $baseUrl ?>/create-workspace.php">+ Create workspace</a>
+      <div class="ws-actions"><a class="button button-secondary" href="<?= $baseUrl ?>/booking-requests.php">Booking requests</a><a class="button button-primary" href="<?= $baseUrl ?>/create-workspace.php">+ Create workspace</a></div>
     </div>
     <?php if (!$workspaces): ?>
       <section class="ws-panel ws-empty">
@@ -29,6 +29,7 @@ require __DIR__ . '/../layouts/public-header.php';
             <p class="ws-description"><?= $e($workspace['description']) ?></p>
             <div class="ws-actions">
               <a class="button button-primary" href="<?= $baseUrl ?>/workspace-settings.php?workspace_id=<?= $id ?>">Manage amenities &amp; hours</a>
+              <a class="button button-secondary" href="<?= $baseUrl ?>/booking-requests.php?workspace_id=<?= $id ?>">Booking requests</a>
               <a class="button button-secondary" href="<?= $baseUrl ?>/workspace-images.php?workspace_id=<?= $id ?>">Photos</a>
               <a class="ws-link" href="<?= $baseUrl ?>/workspace-details.php?id=<?= $id ?>">View listing ↗</a>
             </div>

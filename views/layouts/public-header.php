@@ -30,6 +30,12 @@ $baseUrl = '/SynergySpace/public';
     <?php if (($pageStylesheet ?? '') === 'workspace.css'): ?>
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/workspace.css">
     <?php endif; ?>
+    <?php if (($pageStylesheet ?? '') === 'workspace-royal.css'): ?>
+        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/workspace-royal.css?v=1">
+    <?php endif; ?>
+    <?php if (!empty($bookingStyles)): ?>
+        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/booking.css?v=1">
+    <?php endif; ?>
     <?php if (($pageStylesheet ?? '') === 'admin.css'): ?>
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/admin.css">
     <?php endif; ?>
@@ -49,8 +55,9 @@ $baseUrl = '/SynergySpace/public';
             <a href="<?= $baseUrl ?>/workspaces.php">Places</a>
             <a href="<?= $baseUrl ?>/index.php#people">People</a>
             <a href="<?= $baseUrl ?>/index.php#projects">Projects</a>
-            <a href="<?= $baseUrl ?>/index.php#how-it-works">How it works</a>
+            <?php if (!$isLoggedIn): ?><a href="<?= $baseUrl ?>/index.php#how-it-works">How it works</a><?php endif; ?>
             <?php if ($isLoggedIn): ?>
+                <a href="<?= $baseUrl ?>/my-bookings.php">My bookings</a>
                 <a href="<?= $baseUrl ?>/my-workspaces.php">My workspaces</a>
             <?php endif; ?>
         </nav>

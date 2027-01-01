@@ -30,7 +30,7 @@ require __DIR__ . '/../layouts/public-header.php';
           <p class="ws-muted"><?= $e($workspace['city']) ?> · Capacity <?= (int) $workspace['capacity'] ?></p>
           <p class="ws-description"><?= $e($workspace['description']) ?></p>
           <p class="ws-muted">Hosted by <?= $e($workspace['owner_name']) ?></p>
-          <?php if ($workspace['hourly_rate'] !== null): ?><p><strong><?= $e($workspace['hourly_rate']) ?></strong> / hour</p><?php endif; ?>
+          <?php if ($workspace['hourly_rate'] !== null): ?><p><strong><?= $e($workspace['hourly_rate']) ?></strong> / hour / person</p><?php elseif ($workspace['daily_rate'] !== null): ?><p><strong><?= $e($workspace['daily_rate']) ?></strong> / day / person</p><?php endif; ?>
           <a class="button button-primary" href="<?= $baseUrl ?>/workspace-details.php?id=<?= (int) $workspace['workspace_id'] ?>">View details</a>
         </article>
       <?php endforeach; ?>

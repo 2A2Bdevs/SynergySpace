@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../Services/EmailService.php';
+require_once __DIR__ . '/Booking.php';
 
 class AdminUser
 {
@@ -92,7 +93,7 @@ class AdminUser
         }
         $counts['published_workspaces'] = (int) $this->database->query("SELECT COUNT(*) FROM workspaces WHERE status = 'published'")->fetchColumn();
         $counts['account_status'] = $this->database->query('SELECT account_status AS label, COUNT(*) AS total FROM users GROUP BY account_status ORDER BY account_status')->fetchAll();
-        $counts['booking_status'] = $this->database->query('SELECT booking_status AS label, COUNT(*) AS total FROM bookings GROUP BY booking_status ORDER BY booking_status')->fetchAll();
+        $counts['booking_status'] = (new Booking($this->database))->statusCounts(BookingRules::now());
         $counts['workspace_type'] = $this->database->query('SELECT workspace_type AS label, COUNT(*) AS total FROM workspaces GROUP BY workspace_type ORDER BY workspace_type')->fetchAll();
         $counts['project_status'] = $this->database->query('SELECT status AS label, COUNT(*) AS total FROM projects GROUP BY status ORDER BY status')->fetchAll();
         return $counts;

@@ -5,17 +5,23 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../app/Controllers/WorkspaceController.php';
 require_once __DIR__ . '/../app/Services/WorkspaceSetupService.php';
 require_once __DIR__ . '/../app/Models/WorkspaceImage.php';
+require_once __DIR__ . '/../app/Helpers/WorkspaceCalendar.php';
+require_once __DIR__ . '/../app/Services/BookingService.php';
 
 try {
     $database = getDatabaseConnection();
     $controller = new WorkspaceController(new WorkspaceService($database));
     $result = $controller->details();
     $viewer = AuthMiddleware::currentUser();
-    $window = WorkspaceSchedule::window($_GET['from'] ?? null, 7);
+    $calendar = WorkspaceCalendar::state($_GET);
+    $window = $calendar['window'];
     $images = [];
     if ($result['workspace']) {
         $id = (int) $result['workspace']['workspace_id'];
         $result += (new WorkspaceSetupService($database))->publicInformation($id, $window);
+        $bookingService = new BookingService($database);
+        $bookingAccepting = $bookingService->accepting($result['workspace']);
+        $result['effective_days'] = $bookingService->calendar($result['workspace'], $result['effective_days'], $window, BookingRules::now());
         foreach ((new WorkspaceImage($database))->getForWorkspace($id) as $image) {
             // Uploaded images use local paths. Never render an arbitrary URL or executable path.
             $path = (string) $image['image_path'];

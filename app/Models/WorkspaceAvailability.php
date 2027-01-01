@@ -36,8 +36,10 @@ class WorkspaceAvailability
     {
         $sql = "SELECT booking_id, booking_date, start_time, end_time FROM bookings
                 WHERE workspace_id = ? AND booking_date >= ?
-                AND booking_status IN ('pending','approved','active')";
-        $params = [$workspaceId, $from];
+                AND ((booking_status='pending' AND CONCAT(booking_date,' ',start_time)>?)
+                  OR (booking_status IN ('approved','active') AND CONCAT(booking_date,' ',end_time)>?))";
+        $clock = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+        $params = [$workspaceId, $from, $clock, $clock];
         if ($through !== null) {
             $sql .= ' AND booking_date <= ?';
             $params[] = $through;
@@ -52,9 +54,11 @@ class WorkspaceAvailability
         $statement = $this->database->prepare(
             "SELECT booking_id FROM bookings
              WHERE workspace_id = ? AND booking_date = ? AND start_time < ? AND end_time > ?
-             AND booking_status IN ('pending','approved','active') LIMIT 1 FOR UPDATE"
+             AND ((booking_status='pending' AND CONCAT(booking_date,' ',start_time)>?)
+                  OR (booking_status IN ('approved','active') AND CONCAT(booking_date,' ',end_time)>?)) LIMIT 1 FOR UPDATE"
         );
-        $statement->execute([$workspaceId, $date, $end, $start]);
+        $clock = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+        $statement->execute([$workspaceId, $date, $end, $start, $clock, $clock]);
         return $statement->fetchColumn() !== false;
     }
 

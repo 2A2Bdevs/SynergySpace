@@ -245,7 +245,7 @@ $success = $result['success'] ?? false;
         </div>
 
         <label for="hourly_rate">
-            Hourly rate
+            Hourly rate (per person)
         </label>
 
         <input
@@ -258,7 +258,7 @@ $success = $result['success'] ?? false;
         >
 
         <label for="daily_rate">
-            Daily rate
+            Daily rate (per person, uninterrupted full day)
         </label>
 
         <input
@@ -271,7 +271,7 @@ $success = $result['success'] ?? false;
         >
 
         <label for="monthly_rate">
-            Monthly rate
+            Monthly rate (display only for now)
         </label>
 
         <input
@@ -284,7 +284,7 @@ $success = $result['success'] ?? false;
         >
 
         <label for="capacity">
-            Capacity <span class="required">*</span>
+            Shared capacity (maximum people at the same time) <span class="required">*</span>
         </label>
 
         <input
