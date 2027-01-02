@@ -8,24 +8,32 @@ $file=$baseUrl.'/'.($owner?'booking-requests.php':'my-bookings.php');
 $link=static function(string $status,int $page=1) use($file,$workspaceFilter):string {
     return $file.'?'.http_build_query(array_filter(['status'=>$status,'page'=>$page,'workspace_id'=>$workspaceFilter]));
 };
-$color=static fn(string $status):string=>match($status){'approved','active','completed'=>'roy-green','pending'=>'roy-gold','rejected','cancelled','expired'=>'roy-red',default=>'roy-neutral'};
+$statusText=[
+    'pending'=>'Waiting for owner review',
+    'approved'=>'Your reservation is confirmed',
+    'active'=>'The reserved time is in progress',
+    'completed'=>'The reserved time has ended',
+    'rejected'=>'The owner declined this request',
+    'cancelled'=>'This reservation was cancelled',
+    'expired'=>'The start time passed without approval'
+];
 ?>
-<main class="roy-page booking-page"><div class="container roy-container">
+<main class="roy-page booking-page" data-booking-history data-server-now="<?= time() ?>"><div class="container roy-container">
   <a class="roy-back" href="<?= $baseUrl ?>/index.php">← Home</a>
   <section class="roy-banner"><div><h1><?= $owner?'Booking requests':'My bookings' ?></h1><p><?= $owner?'Review requests for your workspaces and manage confirmed reservations.':'Track requests, confirmed reservations and past bookings.' ?></p></div><a class="roy-btn roy-btn-primary" href="<?= $baseUrl ?>/<?= $owner?'my-workspaces.php':'workspaces.php' ?>"><?= $owner?'My workspaces':'Find a workspace' ?></a></section>
   <nav class="roy-section-nav booking-nav" aria-label="Booking navigation">
     <a class="<?= !$owner?'current':'' ?>" href="<?= $baseUrl ?>/my-bookings.php" <?= !$owner?'aria-current="page"':'' ?>>My bookings</a>
-    <a class="<?= $owner?'current':'' ?>" href="<?= $baseUrl ?>/booking-requests.php" <?= $owner?'aria-current="page"':'' ?>>Booking requests</a>
+    <a class="<?= $owner?'current':'' ?>" href="<?= $baseUrl ?>/booking-requests.php" <?= $owner?'aria-current="page"':'' ?>>Booking requests<?php if ($pendingOwnerCount>0): ?> <span class="booking-count"><?= $pendingOwnerCount ?></span><?php endif; ?></a>
     <a href="<?= $baseUrl ?>/my-workspaces.php">My workspaces</a>
   </nav>
   <?php if (!empty($result['flash']['message'])): ?><p role="status" class="roy-flash <?= $result['flash']['success']?'success':'error' ?>"><?= $e($result['flash']['message']) ?></p><?php endif; ?>
   <div class="booking-metrics">
-    <?php foreach (['All bookings'=>$result['total'],'Awaiting approval'=>$counts['pending']??0,'Confirmed / active'=>(int)($counts['approved']??0)+(int)($counts['active']??0),'Completed'=>$counts['completed']??0] as $label=>$value): ?>
+    <?php foreach (['All bookings'=>$result['total'],'Awaiting approval'=>$counts['pending']??0,'Approved'=>$counts['approved']??0,'Active'=>$counts['active']??0,'Completed'=>$counts['completed']??0] as $label=>$value): ?>
       <div class="roy-panel booking-metric"><span><?= $label ?></span><strong><?= (int)$value ?></strong></div>
     <?php endforeach; ?>
   </div>
   <section class="roy-panel booking-history">
-    <div class="roy-section-title"><div><h2><?= $owner?'Requests and reservations':'Your booking history' ?></h2><p><?= (int)$result['filtered'] ?> entries · Times in <?= $e(date_default_timezone_get()) ?></p></div>
+    <div class="roy-section-title"><div><h2><?= $owner?'Requests and reservations':'Your booking history' ?></h2><p><?= (int)$result['filtered'] ?> entries · Times in <?= $e(date_default_timezone_get()) ?> · <a class="roy-link" href="<?= $e($link($filter,$result['page'])) ?>">Refresh status</a></p></div>
       <?php if ($workspaceFilter): ?><a class="roy-link" href="<?= $e($file) ?>">Show all workspaces</a><?php endif; ?>
       <form class="booking-filter" method="get" action="<?= $e($file) ?>">
         <?php if ($workspaceFilter): ?><input type="hidden" name="workspace_id" value="<?= $workspaceFilter ?>"><?php endif; ?>
@@ -47,7 +55,22 @@ $color=static fn(string $status):string=>match($status){'approved','active','com
         }
       ?>
         <article class="booking-item">
-          <div class="booking-item-main"><div class="booking-id">Booking #<?= $bid ?> <span class="roy-tag <?= $color($status) ?>"><?= $e(ucfirst($status)) ?></span></div>
+          <div class="booking-state-panel state-<?= $e($status) ?>">
+            <div><span class="booking-state-label">Booking status</span><strong class="booking-state-title"><?= $e(ucfirst($status)) ?></strong><p><?= $e($statusText[$status]??'Booking updated') ?></p></div>
+            <?php if ($status==='pending' && !empty($row['created_epoch'])):
+                $deadline=(int)$row['created_epoch']+BookingRules::AUTO_APPROVAL_SECONDS;
+                $startAt=WorkspaceSchedule::date($row['booking_date'])->setTime((int)substr($row['start_time'],0,2),(int)substr($row['start_time'],3,2),(int)substr($row['start_time'],6,2))->getTimestamp();
+                $deadlineLabel=(new DateTimeImmutable('@'.$deadline))->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('M j, H:i');
+            ?>
+              <div class="booking-deadline">
+                <?php if ($row['payment_status']!=='unpaid'): ?><strong>Manual review required</strong>
+                <?php elseif ($startAt<=$deadline): ?><strong>Owner review needed before start</strong><small>Starts before the 30-minute deadline; expires if unapproved.</small>
+                <?php elseif ($deadline<=time()): ?><strong>Automatic approval due</strong><small>Pending until the system can safely approve; owner review may be needed.</small>
+                <?php else: ?><strong>Automatic approval at <?= $e($deadlineLabel) ?></strong><small data-approval-deadline="<?= $deadline ?>">If eligible and still pending</small><?php endif; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+          <div class="booking-item-main"><div class="booking-id">Booking #<?= $bid ?></div>
             <h3><a href="<?= $baseUrl ?>/workspace-details.php?id=<?= $wid ?>"><?= $e($row['title']) ?></a></h3>
             <p class="roy-muted"><?= $e($row['city']) ?> · <?= $owner?'Requested by':'Hosted by' ?> <?= $e(($owner?$row['tenant_name']:$row['owner_name'])??'Member') ?></p>
             <?php if (!empty($row['notes'])): ?><details class="booking-notes"><summary>Booking notes</summary><p><?= nl2br($e($row['notes'])) ?></p></details><?php endif; ?>
@@ -77,7 +100,7 @@ $color=static fn(string $status):string=>match($status){'approved','active','com
       </nav>
     <?php endif; ?>
   </section>
-  <p class="roy-help">Pending requests reserve places until approved, rejected, cancelled or expired. Confirmed bookings become active at their start time and completed at their end time. No online payments or attendance verification are included yet.</p>
+  <p class="roy-help">Eligible pending requests are automatically approved after 30 minutes, if the reserved time has not started. Remaining pending requests expire at their start time. Approved bookings become active at their start time and completed at their end time. No online payments or attendance verification are included yet.</p>
 </div></main>
-<script src="<?= $baseUrl ?>/assets/js/booking.js?v=1" defer></script>
+<script src="<?= $baseUrl ?>/assets/js/booking.js?v=2" defer></script>
 <?php require __DIR__.'/../layouts/footer.php'; ?>

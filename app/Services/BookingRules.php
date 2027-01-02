@@ -6,6 +6,16 @@ require_once __DIR__ . '/WorkspaceSchedule.php';
 final class BookingRules
 {
     public const STATUSES = ['pending','approved','active','completed','rejected','cancelled','expired'];
+    public const AUTO_APPROVAL_SECONDS = 1800;
+
+    public static function autoApprovalDue(array $row, DateTimeImmutable $now): bool
+    {
+        return $row['booking_status'] === 'pending'
+            && isset($row['created_epoch']) && (int)$row['created_epoch'] > 0
+            && (int)$row['created_epoch'] + self::AUTO_APPROVAL_SECONDS <= $now->getTimestamp()
+            && $row['booking_date'].' '.$row['start_time'] > $now->format('Y-m-d H:i:s');
+    }
+
     public const RESERVED = ['pending','approved','active'];
     public static function now(): DateTimeImmutable { return new DateTimeImmutable('now'); }
 

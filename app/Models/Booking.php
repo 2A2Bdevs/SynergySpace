@@ -27,7 +27,7 @@ final class Booking
 
     public function find(int $id,bool $lock=false): ?array
     {
-        $q=$this->db->prepare('SELECT * FROM bookings WHERE booking_id=?'.($lock?' FOR UPDATE':''));
+        $q=$this->db->prepare('SELECT *, UNIX_TIMESTAMP(created_at) AS created_epoch FROM bookings WHERE booking_id=?'.($lock?' FOR UPDATE':''));
         $q->execute([$id]);
         return $q->fetch()?:null;
     }
@@ -74,7 +74,7 @@ final class Booking
         $where=$owner?'w.owner_id=?':'b.tenant_id=?';
         $params=[$clock,$clock,$clock,$userId];
         if ($owner && $workspace>0) { $where.=' AND w.workspace_id=?'; $params[]=$workspace; }
-        $inner="SELECT b.*,w.title,w.city,w.owner_id,p.full_name AS tenant_name,op.full_name AS owner_name,"
+        $inner="SELECT b.*,UNIX_TIMESTAMP(b.created_at) AS created_epoch,w.title,w.city,w.owner_id,p.full_name AS tenant_name,op.full_name AS owner_name,"
             .self::statusSql()." AS display_status FROM bookings b
             JOIN workspaces w ON w.workspace_id=b.workspace_id
             LEFT JOIN user_profiles p ON p.user_id=b.tenant_id
@@ -92,6 +92,32 @@ final class Booking
             booking_date DESC,start_time DESC,booking_id DESC LIMIT 15 OFFSET ".(($page-1)*15);
         $q=$this->db->prepare($sql); $q->execute($params);
         return ['rows'=>$q->fetchAll(),'counts'=>$counts,'total'=>$total,'filtered'=>$filtered,'page'=>$page,'pages'=>$pages];
+    }
+
+    /** Candidates only. Approval itself is rechecked while holding transaction locks. */
+    public function dueRequests(DateTimeImmutable $now, ?int $memberId=null): array
+    {
+        $sql="SELECT b.booking_id,w.owner_id FROM bookings b JOIN workspaces w ON w.workspace_id=b.workspace_id
+            WHERE b.booking_status='pending' AND b.payment_status='unpaid'
+            AND UNIX_TIMESTAMP(b.created_at)<=? AND CONCAT(b.booking_date,' ',b.start_time)>?";
+        $params=[$now->getTimestamp()-BookingRules::AUTO_APPROVAL_SECONDS,$now->format('Y-m-d H:i:s')];
+        if ($memberId!==null) {
+            $sql.=" AND (w.owner_id=? OR b.tenant_id=?)";
+            $params[]=$memberId; $params[]=$memberId;
+        }
+        $q=$this->db->prepare($sql." ORDER BY b.created_at,b.booking_id");
+        $q->execute($params);
+        return $q->fetchAll();
+    }
+
+    public function pendingByWorkspace(int $ownerId,DateTimeImmutable $now): array
+    {
+        $q=$this->db->prepare("SELECT b.workspace_id,COUNT(*) AS total FROM bookings b
+            JOIN workspaces w ON w.workspace_id=b.workspace_id
+            WHERE w.owner_id=? AND b.booking_status='pending' AND CONCAT(b.booking_date,' ',b.start_time)>?
+            GROUP BY b.workspace_id");
+        $q->execute([$ownerId,$now->format('Y-m-d H:i:s')]);
+        return array_map('intval',array_column($q->fetchAll(),'total','workspace_id'));
     }
 
     /** Optional scheduled CLI maintenance; conditional updates are idempotent. */

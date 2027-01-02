@@ -5,6 +5,24 @@
       if (!window.confirm(form.dataset.confirmAction)) event.preventDefault();
     });
   });
+  const history = document.querySelector('[data-booking-history]');
+  if (history && (location.protocol==='http:' || location.protocol==='https:')) {
+    let submitting=false;
+    const serverAt=Number(history.dataset.serverNow), started=performance.now();
+    history.querySelectorAll('form').forEach(f=>f.addEventListener('submit',()=>{submitting=true;}));
+    const tick=()=>{
+      history.querySelectorAll('[data-approval-deadline]').forEach(el=>{
+        const seconds=Math.max(0,Number(el.dataset.approvalDeadline)-Math.floor(serverAt+(performance.now()-started)/1000));
+        el.textContent=seconds>0?'If eligible · '+Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s remaining':'Automatic approval due · checking status';
+      });
+    };
+    tick();
+    setInterval(tick,1000);
+    setInterval(()=>{
+      if (!submitting && !document.hidden && !history.querySelector('details[open]')
+          && !document.activeElement?.matches('input,select,textarea,button')) location.reload();
+    },45000);
+  }
   const form = document.querySelector('[data-booking-form]');
   if (!form) return;
   const party = form.elements.party, start = form.elements.start, end = form.elements.end;
@@ -37,6 +55,9 @@
     dailyNote.hidden=!daily;
     start.disabled=daily;
     end.disabled=daily || midnight.checked;
+    const midnightDisplay=form.querySelector('[data-midnight-display]');
+    end.hidden=midnight.checked;
+    if (midnightDisplay) midnightDisplay.hidden=!midnight.checked;
     midnight.disabled=daily;
     const a=readSeconds(daily?form.dataset.dailyStart:start.value);
     const b=readSeconds(daily?form.dataset.dailyEnd:(midnight.checked?'24:00':end.value));
@@ -44,7 +65,7 @@
     const rate=daily?form.dataset.daily:form.dataset.hourly;
     const valid=Number.isInteger(n) && n>=1 && n<=Number(form.dataset.capacity) && Number.isFinite(a) && Number.isFinite(b) && a<b && rate!=='';
     const available=valid && fits(a,b,n);
-    message.textContent=valid?(available?'This period currently has enough places.':'Choose a period with enough available places for your entire group.'):'Choose a valid time range and group size.';
+    message.textContent=valid?(available?'This period currently has enough places.':'Choose times within the listed available periods, with enough places for your group.'):'Choose a valid time range and group size.';
     message.classList.toggle('booking-message-ok',available);
     message.classList.toggle('booking-message-warn',!available);
     estimate.hidden=!valid;

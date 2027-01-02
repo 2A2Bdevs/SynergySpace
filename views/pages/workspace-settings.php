@@ -36,7 +36,7 @@ require __DIR__ . '/../layouts/public-header.php';
           <p>Manage facilities and opening hours. Bookings share your listing’s capacity.</p>
         </div>
         <div class="roy-actions">
-          <a class="roy-btn roy-btn-light" href="<?= $baseUrl ?>/booking-requests.php?workspace_id=<?= $id ?>">Booking requests</a>
+          <a class="roy-btn roy-btn-light" href="<?= $baseUrl ?>/booking-requests.php?workspace_id=<?= $id ?>">Booking requests<?php if (($pendingWorkspaceCounts[$id]??0)>0): ?> <span class="booking-count"><?= $pendingWorkspaceCounts[$id] ?></span><?php endif; ?></a>
           <a class="roy-btn roy-btn-light" href="<?= $baseUrl ?>/workspace-images.php?workspace_id=<?= $id ?>">Manage photos</a>
           <a class="roy-btn roy-btn-primary" href="<?= $baseUrl ?>/workspace-details.php?id=<?= $id ?>">View listing ↗</a>
         </div>

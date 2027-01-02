@@ -32,7 +32,13 @@ final class BookingService
 
     private static function eligible(?array $user): bool
     {
-        return $user && $user['account_status']==='active' && EmailService::verificationAccepted($user);
+        if (!$user || $user['account_status']!=='active') return false;
+        if (EmailService::verificationAccepted($user)) return true;
+        // A trusted local CLI worker may process locally verified development accounts.
+        // HTTP requests continue to use the original verification restriction.
+        return PHP_SAPI==='cli' && EMAIL_MODE==='local' && defined('DB_HOST')
+            && in_array(DB_HOST,['127.0.0.1','localhost','::1'],true)
+            && !empty($user['email_verified_at']) && ($user['email_verification_method']??null)==='local';
     }
 
     public function accepting(array $workspace): bool
@@ -190,8 +196,9 @@ final class BookingService
         });
     }
 
-    public function change(int $actor,int $bookingId,bool $asOwner,string $action): void
+    public function change(int $actor,int $bookingId,bool $asOwner,string $action,bool $automatic=false): void
     {
+        if ($automatic && (!$asOwner || $action!=='approve')) throw new InvalidArgumentException('Invalid automatic action.');
         if (!in_array($action,['approve','reject','cancel'],true)) throw new InvalidArgumentException('Unknown booking action.');
         $initial=$this->bookings->find($bookingId);
         if (!$initial) throw new DomainException('Booking not found or access denied.');
@@ -199,11 +206,12 @@ final class BookingService
         $initialWorkspace=$this->workspace($workspaceId);
         if (!$initialWorkspace || ($asOwner?(int)$initialWorkspace['owner_id']!==$actor:$tenantId!==$actor)) throw new DomainException('Booking not found or access denied.');
         $ownerId=(int)$initialWorkspace['owner_id'];
-        $this->transaction($actor,$workspaceId,[$tenantId,$ownerId],function(array $workspace,array $users,DateTimeImmutable $now) use ($actor,$bookingId,$workspaceId,$tenantId,$ownerId,$asOwner,$action): void {
+        $this->transaction($actor,$workspaceId,[$tenantId,$ownerId],function(array $workspace,array $users,DateTimeImmutable $now) use ($actor,$bookingId,$workspaceId,$tenantId,$ownerId,$asOwner,$action,$automatic): void {
             $row=$this->bookings->find($bookingId,true);
             if (!$row || (int)$row['workspace_id']!==$workspaceId || (int)$row['tenant_id']!==$tenantId
                 || (int)$workspace['owner_id']!==$ownerId || ($asOwner?$ownerId!==$actor:$tenantId!==$actor)) throw new DomainException('Booking not found or access denied.');
             $status=BookingRules::status($row,$now);
+            if ($automatic && !BookingRules::autoApprovalDue($row,$now)) throw new DomainException('Request is not eligible for automatic approval yet.');
             if ($row['payment_status']!=='unpaid') throw new DomainException('This booking has a payment record/status that must be resolved before changing it.');
             // Explicit future-state transitions only. Past pending requests read as expired.
             if ($action==='cancel' && in_array($status,['pending','approved'],true) && (!$asOwner || $status==='approved')) {
@@ -211,7 +219,7 @@ final class BookingService
             } elseif ($asOwner && $status==='pending' && $action==='reject') {
                 $next='rejected';
             } elseif ($asOwner && $status==='pending' && $action==='approve') {
-                if ($workspace['status']!=='published' || !self::eligible($users[$tenantId]??null)) throw new DomainException('The tenant or workspace is no longer eligible.');
+                if ($tenantId===$ownerId || $workspace['status']!=='published' || !self::eligible($users[$tenantId]??null)) throw new DomainException('The tenant or workspace is no longer eligible.');
                 // The stored price is fixed at request time. Revalidate time/capacity independently of current price.
                 $hours=WorkspaceSchedule::effectiveHours($row['booking_date'],$this->weekly->forWorkspace($workspaceId),
                     $this->availability->forDates($workspaceId,$row['booking_date'],$row['booking_date']));
@@ -230,6 +238,25 @@ final class BookingService
             } else throw new DomainException('This action is no longer available for the booking.');
             $this->bookings->setStatus($bookingId,$row['booking_status'],$next);
         });
+    }
+
+    /** Approve eligible pending requests through the same locked path as manual approval.
+     * Invalid or concurrently changed requests remain untouched; retry on a later run. */
+    public function autoApproveDue(?int $memberId=null): array
+    {
+        $counts=['auto_approved'=>0,'auto_skipped'=>0];
+        foreach ($this->bookings->dueRequests(BookingRules::now(),$memberId) as $candidate) {
+            try {
+                $this->change((int)$candidate['owner_id'],(int)$candidate['booking_id'],true,'approve',true);
+                $counts['auto_approved']++;
+            } catch (DomainException $e) {
+                $counts['auto_skipped']++;
+            } catch (Throwable $e) {
+                $counts['auto_skipped']++;
+                error_log('Automatic booking approval failed: '.get_class($e));
+            }
+        }
+        return $counts;
     }
 
     public function listing(int $userId,bool $owner,string $filter,int $workspace,int $page): array

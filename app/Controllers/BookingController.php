@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../Middleware/AuthMiddleware.php';
 require_once __DIR__ . '/../Services/BookingService.php';
+require_once __DIR__ . '/../Helpers/BookingUpdates.php';
 
 final class BookingController
 {
@@ -44,7 +45,7 @@ final class BookingController
                     $quote=$this->service->quote($userId,$id,$date,$input['type'],$input['start'],$input['end'],$party,$input['notes']);
                 } elseif ($action==='confirm') {
                     $bookingId=$this->service->create($userId,$id,$date,$input['type'],$input['start'],$input['end'],$party,$input['notes'],$this->post('expected_amount'));
-                    AuthSession::flash('Booking #'.$bookingId.' submitted. The owner will review your request.',true);
+                    AuthSession::flash('Booking #'.$bookingId.' submitted. Status: Pending. Eligible requests are automatically approved after 30 minutes.',true);
                     header('Location: /SynergySpace/public/my-bookings.php',true,303); exit;
                 } else throw new InvalidArgumentException('Unknown booking action.');
             }
@@ -65,6 +66,7 @@ final class BookingController
         if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
             try {
                 AuthSession::requireCsrf();
+                BookingUpdates::sync(getDatabaseConnection(),$userId);
                 $action=$this->post('action');
                 $this->service->change($userId,$this->positive($this->post('booking_id'),'booking'),$owner,$action);
                 AuthSession::flash('Booking updated successfully.',true);
@@ -72,6 +74,7 @@ final class BookingController
             $query=http_build_query(array_filter(['status'=>$filter,'workspace_id'=>$workspace,'page'=>$page]));
             header('Location: /SynergySpace/public/'.($owner?'booking-requests.php':'my-bookings.php').'?'.$query,true,303); exit;
         }
+        BookingUpdates::sync(getDatabaseConnection(),$userId);
         return $this->service->listing($userId,$owner,$filter,$workspace,$page)+['owner'=>$owner,'filter'=>$filter,
             'workspace_filter'=>$workspace,'flash'=>AuthSession::pullFlash()];
     }

@@ -60,6 +60,25 @@ try {
     checkIntegration($service->listing($owner,true,'approved',$w,1)['filtered']===1,'owner list');
     checkIntegration($service->listing($c,false,'approved',0,1)['filtered']===1,'tenant list');
     checkIntegration($service->listing($b,false,'approved',0,1)['filtered']===0,'history isolation');
+    $fresh=$make($a,$w2,'09:00','10:00',1);
+    $due=$make($b,$w2,'10:00','11:00',1);
+    $service->change($c,$four,false,'cancel');
+    $rejected=$make($c,$w2,'10:00','11:00',1);
+    $service->change($owner,$rejected,true,'reject');
+    $db->prepare('UPDATE bookings SET created_at=DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 31 MINUTE) WHERE booking_id IN (?,?)')->execute([$due,$rejected]);
+    checkIntegration(($model->pendingByWorkspace($owner,BookingRules::now())[$w2]??0)===2,'owner notification count');
+    checkIntegration($model->pendingByWorkspace($a,BookingRules::now())===[],'unrelated owner has no counts');
+    $auto=$service->autoApproveDue($owner);
+    checkIntegration($auto['auto_approved']===1,'only overdue eligible request approved');
+    checkIntegration($model->find($due)['booking_status']==='approved','automatic persisted approval');
+    checkIntegration($model->find($fresh)['booking_status']==='pending','fresh request remains pending');
+    checkIntegration($model->find($rejected)['booking_status']==='rejected','rejected never revived');
+    checkIntegration(($model->pendingByWorkspace($owner,BookingRules::now())[$w2]??0)===1,'badge decreases');
+    checkIntegration($service->autoApproveDue($owner)['auto_approved']===0,'automatic approval idempotent');
+    $db->prepare('UPDATE bookings SET created_at=DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 31 MINUTE) WHERE booking_id=?')->execute([$fresh]);
+    $db->prepare("UPDATE users SET account_status='suspended' WHERE user_id=?")->execute([$a]);
+    checkIntegration($service->autoApproveDue($owner)['auto_approved']===0,'suspended tenant not approved');
+    checkIntegration($model->find($fresh)['booking_status']==='pending','ineligible request stays pending');
     echo "PASS: booking integration fixtures, capacity, pricing, authorization, schedule protection and status transitions.\n";
 } catch(Throwable $e) { fwrite(STDERR,$e->getMessage().PHP_EOL); $failure=true; }
 finally {

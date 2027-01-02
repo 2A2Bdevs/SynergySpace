@@ -34,7 +34,7 @@ $url=$baseUrl.'/booking.php?workspace_id='.$id.'&date='.rawurlencode($result['da
           <?php if ($quote['notes']!==''): ?><div><dt>Notes to owner</dt><dd><?= nl2br($e($quote['notes'])) ?></dd></div><?php endif; ?>
         </dl>
         <div class="booking-total"><span>Total quoted amount</span><strong><?= $e($quote['amount']) ?></strong></div>
-        <p class="roy-help booking-spaced">Your request reserves the selected places while awaiting the owner's decision. No payment is collected, and an unapproved request expires at its start time.</p>
+        <p class="roy-help booking-spaced">Your request starts as Pending and reserves these places. The owner can approve or reject it. Eligible requests automatically approve after 30 minutes if the reserved time has not started. No payment is collected.</p>
         <form method="post" action="<?= $e($url) ?>" class="roy-form booking-confirm">
           <input type="hidden" name="csrf_token" value="<?= $e(AuthSession::csrfToken()) ?>">
           <input type="hidden" name="action" value="confirm">
@@ -63,8 +63,8 @@ $url=$baseUrl.'/booking.php?workspace_id='.$id.'&date='.rawurlencode($result['da
           </label>
           <div class="booking-time-fields" data-hourly-fields>
             <label class="roy-field">Starts at<input type="time" name="start" value="<?= $e($start) ?>" required></label>
-            <label class="roy-field">Ends at<input type="time" name="end" value="<?= $e($end==='24:00'?'23:59':$end) ?>" required></label>
-            <label class="booking-midnight"><input name="midnight" type="checkbox" value="1" <?= $end==='24:00'?'checked':'' ?>> End at midnight (24:00)</label>
+            <label class="roy-field">Ends at<input type="time" name="end" value="<?= $e($end==='24:00'?'23:59':$end) ?>" required><span class="booking-midnight-display" data-midnight-display hidden>24:00 (midnight)</span></label>
+            <label class="booking-midnight"><input name="midnight" type="checkbox" value="1" <?= $end==='24:00'?'checked':'' ?>> End at midnight (24:00, only if the workspace is open until midnight)</label>
           </div>
           <div class="booking-daily-note" data-daily-note hidden>Full-day requests cover the complete uninterrupted opening period shown above.</div>
           <div class="booking-availability-message" data-booking-message aria-live="polite"></div>
@@ -72,7 +72,7 @@ $url=$baseUrl.'/booking.php?workspace_id='.$id.'&date='.rawurlencode($result['da
             <textarea name="notes" maxlength="500" rows="3" placeholder="Anything the owner should know?"><?= $e($input['notes']??'') ?></textarea>
           </label>
           <div class="booking-total" data-estimate hidden><span>Estimated total</span><strong data-estimate-value>—</strong></div>
-          <p class="roy-help">Rates are per person in the listing's currency. The owner must approve your request. No online payment is collected.</p>
+          <p class="roy-help">Rates are per person in the listing's currency. The owner may approve your request sooner; eligible pending requests are automatically approved after 30 minutes. No online payment is collected.</p>
           <button class="roy-btn roy-btn-primary roy-wide" type="submit">Review booking →</button>
         </form>
       <?php endif; ?>
@@ -93,5 +93,5 @@ $url=$baseUrl.'/booking.php?workspace_id='.$id.'&date='.rawurlencode($result['da
   </div>
   <?php endif; ?>
 </div></main>
-<script src="<?= $baseUrl ?>/assets/js/booking.js?v=1" defer></script>
+<script src="<?= $baseUrl ?>/assets/js/booking.js?v=2" defer></script>
 <?php require __DIR__.'/../layouts/footer.php'; ?>
