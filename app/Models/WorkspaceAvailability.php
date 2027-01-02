@@ -36,10 +36,11 @@ class WorkspaceAvailability
     {
         $sql = "SELECT booking_id, booking_date, start_time, end_time FROM bookings
                 WHERE workspace_id = ? AND booking_date >= ?
+                AND NOT (booking_status='approved' AND payment_choice='online_demo' AND payment_status='pending' AND (COALESCE(payment_due_epoch,0)<=? OR CONCAT(booking_date,' ',start_time)<=?))
                 AND ((booking_status='pending' AND CONCAT(booking_date,' ',start_time)>?)
                   OR (booking_status IN ('approved','active') AND CONCAT(booking_date,' ',end_time)>?))";
-        $clock = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
-        $params = [$workspaceId, $from, $clock, $clock];
+        $now=new DateTimeImmutable('now'); $clock = $now->format('Y-m-d H:i:s');
+        $params = [$workspaceId, $from, $now->getTimestamp(), $clock, $clock, $clock];
         if ($through !== null) {
             $sql .= ' AND booking_date <= ?';
             $params[] = $through;
@@ -54,11 +55,12 @@ class WorkspaceAvailability
         $statement = $this->database->prepare(
             "SELECT booking_id FROM bookings
              WHERE workspace_id = ? AND booking_date = ? AND start_time < ? AND end_time > ?
-             AND ((booking_status='pending' AND CONCAT(booking_date,' ',start_time)>?)
+             AND NOT (booking_status='approved' AND payment_choice='online_demo' AND payment_status='pending' AND (COALESCE(payment_due_epoch,0)<=? OR CONCAT(booking_date,' ',start_time)<=?))
+                AND ((booking_status='pending' AND CONCAT(booking_date,' ',start_time)>?)
                   OR (booking_status IN ('approved','active') AND CONCAT(booking_date,' ',end_time)>?)) LIMIT 1 FOR UPDATE"
         );
-        $clock = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
-        $statement->execute([$workspaceId, $date, $end, $start, $clock, $clock]);
+        $now=new DateTimeImmutable('now'); $clock = $now->format('Y-m-d H:i:s');
+        $statement->execute([$workspaceId, $date, $end, $start, $now->getTimestamp(), $clock, $clock, $clock]);
         return $statement->fetchColumn() !== false;
     }
 

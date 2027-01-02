@@ -49,7 +49,7 @@ $baseUrl = '/SynergySpace/public';
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/workspace-royal.css?v=1">
     <?php endif; ?>
     <?php if (!empty($bookingStyles)): ?>
-        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/booking.css?v=2">
+        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/booking.css?v=3">
     <?php endif; ?>
     <?php if (($pageStylesheet ?? '') === 'admin.css'): ?>
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/admin.css">

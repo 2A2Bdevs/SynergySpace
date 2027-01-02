@@ -7,6 +7,59 @@ final class BookingRules
 {
     public const STATUSES = ['pending','approved','active','completed','rejected','cancelled','expired'];
     public const AUTO_APPROVAL_SECONDS = 1800;
+    public const ADVANCE_DAYS = 30;
+    public const PAYMENT_SECONDS = 900;
+
+    public static function minimumParty(int $capacity,string $date,DateTimeImmutable $now): int
+    {
+        $target=WorkspaceSchedule::date($date);
+        return $target >= $now->setTime(0,0)->modify('+'.self::ADVANCE_DAYS.' days')
+            ? max(1,intdiv($capacity+2,3)) : 1;
+    }
+
+    public static function startEpoch(array $row): int
+    {
+        $time=self::seconds($row['start_time']);
+        return WorkspaceSchedule::date($row['booking_date'])
+            ->setTime(intdiv($time,3600),intdiv($time%3600,60),$time%60)->getTimestamp();
+    }
+
+    public static function cancellationDeadline(array $row): ?int
+    {
+        $created=(int)($row['created_epoch']??0);
+        $start=self::startEpoch($row);
+        return $created>0 && $start>$created ? $created+intdiv($start-$created,2) : null;
+    }
+
+    public static function tenantCanCancel(array $row,DateTimeImmutable $now): bool
+    {
+        $deadline=self::cancellationDeadline($row);
+        return $deadline!==null && $now->getTimestamp()<$deadline
+            && in_array(self::status($row,$now),['pending','approved'],true);
+    }
+
+    public static function paymentDeadline(array $row,DateTimeImmutable $now): int
+    {
+        return min($now->getTimestamp()+self::PAYMENT_SECONDS,self::startEpoch($row));
+    }
+
+    public static function awaitingPayment(array $row): bool
+    {
+        return ($row['payment_choice']??'venue')==='online_demo'
+            && $row['booking_status']==='approved' && ($row['payment_status']??'')==='pending';
+    }
+
+    public static function paymentExpired(array $row,DateTimeImmutable $now): bool
+    {
+        return self::awaitingPayment($row)
+            && ((int)($row['payment_due_epoch']??0)<=$now->getTimestamp()
+                || self::startEpoch($row)<=$now->getTimestamp());
+    }
+
+    public static function epochLabel(int $epoch): string
+    {
+        return (new DateTimeImmutable('@'.$epoch))->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('M j, Y · H:i:s');
+    }
 
     public static function autoApprovalDue(array $row, DateTimeImmutable $now): bool
     {
@@ -22,6 +75,7 @@ final class BookingRules
     public static function status(array $row, DateTimeImmutable $now): string
     {
         $status = $row['booking_status'];
+        if (self::paymentExpired($row,$now)) return 'rejected';
         $clock = $now->format('Y-m-d H:i:s');
         $start = $row['booking_date'] . ' ' . $row['start_time'];
         $end = $row['booking_date'] . ' ' . $row['end_time'];

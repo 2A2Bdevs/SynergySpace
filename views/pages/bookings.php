@@ -48,15 +48,21 @@ $statusText=[
       <div class="booking-list">
       <?php foreach ($result['rows'] as $row):
         $status=$row['display_status']; $bid=(int)$row['booking_id']; $wid=(int)$row['workspace_id'];
+        $now=BookingRules::now();
+        $isDemo=($row['payment_choice']??'venue')==='online_demo';
+        $awaiting=BookingRules::awaitingPayment($row) && !BookingRules::paymentExpired($row,$now);
+        $cancelDeadline=BookingRules::cancellationDeadline($row);
+        $canCancel=$owner?$status==='approved':BookingRules::tenantCanCancel($row,$now);
         $actions=[];
-        if ($row['payment_status']==='unpaid') {
-            if ($owner && $status==='pending') $actions=['approve'=>'Approve','reject'=>'Reject'];
-            elseif ($status==='approved' || (!$owner && $status==='pending')) $actions=['cancel'=>'Cancel booking'];
-        }
+        if ($owner && $status==='pending' && $row['payment_status']==='unpaid') $actions=['approve'=>'Approve','reject'=>'Reject'];
+        elseif ($canCancel && ($row['payment_status']==='unpaid'||$isDemo)) $actions=['cancel'=>'Cancel booking'];
+        if (!$owner && $awaiting && EmailService::isLocalTesting()) $actions=['pay_demo'=>'Simulate payment']+$actions;
+        $description=$awaiting?'Approved — awaiting demo payment':($isDemo && $status==='rejected' && $row['payment_status']==='failed'?'Payment deadline passed; places released':($statusText[$status]??'Booking updated'));
+        $paymentLabel=$isDemo?match($row['payment_status']) {'paid'=>'Demo paid','pending'=>'Demo payment pending','failed'=>'Payment deadline expired','refunded'=>'Demo refunded',default=>'Demo not paid'}:ucfirst($row['payment_status']);
       ?>
         <article class="booking-item">
           <div class="booking-state-panel state-<?= $e($status) ?>">
-            <div><span class="booking-state-label">Booking status</span><strong class="booking-state-title"><?= $e(ucfirst($status)) ?></strong><p><?= $e($statusText[$status]??'Booking updated') ?></p></div>
+            <div><span class="booking-state-label">Booking status</span><strong class="booking-state-title"><?= $e(ucfirst($status)) ?></strong><p><?= $e($description) ?></p></div>
             <?php if ($status==='pending' && !empty($row['created_epoch'])):
                 $deadline=(int)$row['created_epoch']+BookingRules::AUTO_APPROVAL_SECONDS;
                 $startAt=WorkspaceSchedule::date($row['booking_date'])->setTime((int)substr($row['start_time'],0,2),(int)substr($row['start_time'],3,2),(int)substr($row['start_time'],6,2))->getTimestamp();
@@ -69,6 +75,7 @@ $statusText=[
                 <?php else: ?><strong>Automatic approval at <?= $e($deadlineLabel) ?></strong><small data-approval-deadline="<?= $deadline ?>">If eligible and still pending</small><?php endif; ?>
               </div>
             <?php endif; ?>
+            <?php if ($awaiting): ?><div class="booking-deadline"><strong>Pay by <?= $e(BookingRules::epochLabel((int)$row['payment_due_epoch'])) ?></strong><small data-payment-deadline="<?= (int)$row['payment_due_epoch'] ?>">15-minute limit; no real money</small></div><?php endif; ?>
           </div>
           <div class="booking-item-main"><div class="booking-id">Booking #<?= $bid ?></div>
             <h3><a href="<?= $baseUrl ?>/workspace-details.php?id=<?= $wid ?>"><?= $e($row['title']) ?></a></h3>
@@ -79,14 +86,15 @@ $statusText=[
             <div><small>Date</small><strong><?= $e(WorkspaceSchedule::date($row['booking_date'])->format('D, M j, Y')) ?></strong></div>
             <div><small>Time</small><strong><?= $e(substr($row['start_time'],0,5).' – '.substr($row['end_time'],0,5)) ?></strong></div>
             <div><small>People / rate</small><strong><?= (int)$row['party_size'] ?> · <?= $e(ucfirst($row['booking_rate_type']??'Legacy')) ?></strong></div>
-            <div><small>Total / payment</small><strong><?= $e($row['total_amount']) ?> · <?= $e(ucfirst($row['payment_status'])) ?></strong></div>
+            <div><small>Total / payment</small><strong><?= $e($row['total_amount']) ?> · <?= $e($paymentLabel) ?></strong></div>
           </div>
+          <?php if (!$owner && in_array($status,['pending','approved'],true)): ?><div class="booking-policy booking-item-policy"><strong><?= $canCancel?'Cancellation available':'Cancellation closed' ?></strong><p><?= $cancelDeadline!==null?'Tenant cancellation cutoff: '.$e(BookingRules::epochLabel($cancelDeadline)).'.':'No valid cancellation deadline.' ?> <?= $canCancel?'Cancel before this time.':'Contact the owner if you need assistance.' ?></p></div><?php endif; ?>
           <?php if ($actions): ?><div class="booking-item-actions">
             <?php foreach ($actions as $action=>$label): ?>
               <form method="post" action="<?= $e($link($filter,$result['page'])) ?>" <?= $action==='approve'?'':'data-confirm-action="'.$e($label.' #'.$bid.'?').'"' ?>>
                 <input type="hidden" name="csrf_token" value="<?= $e(AuthSession::csrfToken()) ?>">
                 <input type="hidden" name="booking_id" value="<?= $bid ?>"><input type="hidden" name="action" value="<?= $action ?>">
-                <button type="submit" class="roy-btn <?= $action==='approve'?'roy-btn-primary':'roy-btn-danger' ?> roy-small"><?= $label ?></button>
+                <button type="submit" class="roy-btn <?= in_array($action,['approve','pay_demo'],true)?'roy-btn-primary':'roy-btn-danger' ?> roy-small"><?= $label ?></button>
               </form>
             <?php endforeach; ?>
           </div><?php endif; ?>
@@ -100,7 +108,7 @@ $statusText=[
       </nav>
     <?php endif; ?>
   </section>
-  <p class="roy-help">Eligible pending requests are automatically approved after 30 minutes, if the reserved time has not started. Remaining pending requests expire at their start time. Approved bookings become active at their start time and completed at their end time. No online payments or attendance verification are included yet.</p>
+  <p class="roy-help">Eligible pending requests are automatically approved after 30 minutes, if the reserved time has not started. Remaining pending requests expire at their start time. Approved bookings become active at their start time and completed at their end time. Tenant cancellation closes at the midpoint between request and start. Demo online payments expire after 15 minutes of approval or at the booking start, whichever comes first. No actual payment or attendance verification is included.</p>
 </div></main>
-<script src="<?= $baseUrl ?>/assets/js/booking.js?v=2" defer></script>
+<script src="<?= $baseUrl ?>/assets/js/booking.js?v=3" defer></script>
 <?php require __DIR__.'/../layouts/footer.php'; ?>

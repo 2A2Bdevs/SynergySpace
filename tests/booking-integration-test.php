@@ -79,12 +79,32 @@ try {
     $db->prepare("UPDATE users SET account_status='suspended' WHERE user_id=?")->execute([$a]);
     checkIntegration($service->autoApproveDue($owner)['auto_approved']===0,'suspended tenant not approved');
     checkIntegration($model->find($fresh)['booking_status']==='pending','ineligible request stays pending');
+    $demoMake=function(int $user,string $start,string $end)use($service,$date,$w2):int {
+        $q=$service->quote($user,$w2,$date,'hourly',$start,$end,1,'Demo test','online_demo');
+        return $service->create($user,$w2,$date,'hourly',$start,$end,1,'Demo test',$q['amount'],'online_demo');
+    };
+    $demo=$demoMake($b,'12:00','13:00');
+    $service->change($owner,$demo,true,'approve');
+    checkIntegration($model->find($demo)['payment_status']==='pending','demo awaiting payment');
+    $service->change($b,$demo,false,'pay_demo');
+    checkIntegration($model->find($demo)['payment_status']==='paid','demo payment');
+    mustReject(fn()=>$service->change($b,$demo,false,'pay_demo'),'duplicate payment');
+    $service->change($b,$demo,false,'cancel');
+    checkIntegration($model->find($demo)['payment_status']==='refunded','demo cancellation refund');
+    $expiredDemo=$demoMake($c,'13:00','14:00');
+    $service->change($owner,$expiredDemo,true,'approve');
+    $db->prepare('UPDATE bookings SET payment_due_epoch=? WHERE booking_id=?')->execute([time()-1,$expiredDemo]);
+    $service->autoApproveDue($owner);
+    checkIntegration($model->find($expiredDemo)['booking_status']==='rejected','unpaid demo rejected');
+    mustReject(fn()=>$service->change($c,$expiredDemo,false,'pay_demo'),'late payment rejected');
+    $make($b,$w2,'13:00','14:00',3);
     echo "PASS: booking integration fixtures, capacity, pricing, authorization, schedule protection and status transitions.\n";
 } catch(Throwable $e) { fwrite(STDERR,$e->getMessage().PHP_EOL); $failure=true; }
 finally {
     if ($db) {
         try {
             foreach ($spaces as $id) {
+                $db->prepare('DELETE p FROM payments p JOIN bookings b ON b.booking_id=p.booking_id WHERE b.workspace_id=?')->execute([$id]);
                 $db->prepare('DELETE FROM bookings WHERE workspace_id=?')->execute([$id]);
                 $db->prepare('DELETE FROM workspaces WHERE workspace_id=?')->execute([$id]);
             }
