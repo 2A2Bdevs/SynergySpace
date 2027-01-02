@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../Middleware/AuthMiddleware.php';
+require_once __DIR__ . '/../Middleware/AdminMiddleware.php';
 require_once __DIR__ . '/../Services/WorkspaceService.php';
 
 class WorkspaceController
@@ -45,7 +45,7 @@ class WorkspaceController
 
             return [
                 'success' => true,
-                'message' => 'Workspace created successfully. ID: ' . $workspaceId,
+                'message' => 'Workspace saved. Submitted listings need administrator verification before public booking. ID: ' . $workspaceId,
                 'workspace_id' => $workspaceId
             ];
 
@@ -89,9 +89,9 @@ public function details(): array
     $workspace = $this->workspaceService->getWorkspace(
         $workspaceId
     );
-    if ($workspace && $workspace['status'] !== 'published') {
+    if ($workspace && ($workspace['status'] !== 'published' || $workspace['verification_status'] !== 'verified' || $workspace['owner_status'] !== 'active')) {
         $viewer = AuthMiddleware::currentUser();
-        if (!$viewer || (int) $viewer['user_id'] !== (int) $workspace['owner_id']) {
+        if (!$viewer || ((int) $viewer['user_id'] !== (int) $workspace['owner_id'] && !AdminMiddleware::isAdmin((int)$viewer['user_id']))) {
             $workspace = null;
         }
     }

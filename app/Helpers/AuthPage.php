@@ -15,7 +15,7 @@ class AuthPage
     public static function redirect(string $page): void
     {
         // Only internal, fixed routes may be used.
-        if (!in_array($page, ['index.php', 'login.php', 'register.php', 'verify-email.php'], true)) {
+        if (!in_array($page, ['index.php', 'login.php', 'register.php', 'verify-email.php', 'account-restriction.php'], true)) {
             throw new InvalidArgumentException('Invalid redirect.');
         }
         header('Location: /SynergySpace/public/' . $page, true, 303);

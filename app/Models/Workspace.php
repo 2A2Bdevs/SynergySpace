@@ -103,7 +103,8 @@ class Workspace
              FROM workspaces w
              INNER JOIN user_profiles p
                  ON p.user_id = w.owner_id
-             WHERE w.status = :status
+             INNER JOIN users u ON u.user_id=w.owner_id
+             WHERE w.status = :status AND w.verification_status=\'verified\' AND u.account_status=\'active\'
              AND w.city LIKE :city
              ORDER BY w.created_at DESC'
         );
@@ -119,11 +120,12 @@ class Workspace
     $statement = $this->database->prepare(
         'SELECT
             w.*,
-            p.full_name AS owner_name
+            p.full_name AS owner_name, u.account_status AS owner_status
          FROM workspaces w
          INNER JOIN user_profiles p
              ON p.user_id = w.owner_id
-         WHERE w.status = :status
+         INNER JOIN users u ON u.user_id=w.owner_id
+         WHERE w.status = :status AND w.verification_status=\'verified\' AND u.account_status=\'active\'
          ORDER BY w.created_at DESC'
     );
 
@@ -139,10 +141,11 @@ public function findById(int $workspaceId): ?array
     $statement = $this->database->prepare(
         'SELECT
             w.*,
-            p.full_name AS owner_name
+            p.full_name AS owner_name, u.account_status AS owner_status
          FROM workspaces w
          INNER JOIN user_profiles p
              ON p.user_id = w.owner_id
+         INNER JOIN users u ON u.user_id=w.owner_id
          WHERE w.workspace_id = :workspace_id
          LIMIT 1'
     );

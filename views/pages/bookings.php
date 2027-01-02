@@ -80,6 +80,7 @@ $statusText=[
           <div class="booking-item-main"><div class="booking-id">Booking #<?= $bid ?></div>
             <h3><a href="<?= $baseUrl ?>/workspace-details.php?id=<?= $wid ?>"><?= $e($row['title']) ?></a></h3>
             <p class="roy-muted"><?= $e($row['city']) ?> · <?= $owner?'Requested by':'Hosted by' ?> <?= $e(($owner?$row['tenant_name']:$row['owner_name'])??'Member') ?></p>
+            <a class="roy-link" href="<?= $baseUrl ?>/trust-safety.php?booking_id=<?= $bid ?>">Report a concern</a>
             <?php if (!empty($row['notes'])): ?><details class="booking-notes"><summary>Booking notes</summary><p><?= nl2br($e($row['notes'])) ?></p></details><?php endif; ?>
           </div>
           <div class="booking-item-details">

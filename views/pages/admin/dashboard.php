@@ -30,6 +30,7 @@ $charts = [
         <nav>
             <a class="admin-nav active" href="index.php" aria-current="page">Overview</a>
             <a class="admin-nav" href="users.php">Manage users</a>
+            <a class="admin-nav" href="moderation.php">Trust &amp; safety</a>
             <a class="admin-nav" href="../index.php">Return to website</a>
         </nav>
         <div class="admin-sidebar-note">Signed in as an administrator</div>
@@ -66,7 +67,7 @@ $charts = [
                         <?php foreach ($rows as $row): ?>
                             <?php $percent = $total > 0 ? min(100, round(100 * (int) $row['total'] / $total, 1)) : 0; ?>
                             <div class="admin-chart-row">
-                                <div class="admin-chart-label"><span><?= $escape(ucfirst(str_replace('_', ' ', $row['label']))) ?></span><strong><?= number_format((int) $row['total']) ?></strong></div>
+                                <div class="admin-chart-label"><span><?= $escape(($row['label']==='deleted'?'Deactivated':ucfirst(str_replace('_', ' ', $row['label'])))) ?></span><strong><?= number_format((int) $row['total']) ?></strong></div>
                                 <div class="admin-chart-track" aria-hidden="true"><span style="width: <?= $escape($percent) ?>%"></span></div>
                             </div>
                         <?php endforeach; ?>

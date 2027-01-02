@@ -31,6 +31,10 @@ require __DIR__ . '/../layouts/public-header.php';
           <article class="ws-panel ws-listing">
             <span class="ws-chip <?= $workspace['status'] === 'published' ? 'ws-green' : 'ws-neutral' ?>"><?= $e(ucfirst($workspace['status'])) ?></span>
             <h2><?= $e($workspace['title']) ?></h2>
+            <p><strong>Verification: <?= $e(ucfirst($workspace['verification_status'])) ?></strong><?php if($workspace['verification_note']): ?> · <?= $e($workspace['verification_note']) ?><?php endif; ?></p>
+            <?php if($workspace['status']!=='published' || $workspace['verification_status']==='rejected'): ?>
+              <?php if($workspace['verification_status']!=='held'): ?><form method="post" action="<?= $baseUrl ?>/trust-safety.php"><input type="hidden" name="csrf_token" value="<?= $e(AuthSession::csrfToken()) ?>"><input type="hidden" name="action" value="submit_listing"><input type="hidden" name="workspace_id" value="<?= $id ?>"><button class="button button-secondary" type="submit">Submit for review</button></form><?php endif; ?>
+            <?php endif; ?>
             <p class="ws-muted"><?= $e(ucfirst($workspace['workspace_type'])) ?> · <?= $e($workspace['city']) ?> · Capacity <?= (int) $workspace['capacity'] ?></p>
             <p class="ws-description"><?= $e($workspace['description']) ?></p>
             <div class="ws-actions">

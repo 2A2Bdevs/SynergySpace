@@ -17,6 +17,7 @@ try {
 }
 $pendingWorkspaceCounts = [];
 $pendingOwnerCount = 0;
+$moderationWarnings=0;
 if ($isLoggedIn) {
     try {
         $memberId=(int)$currentUser['user_id'];
@@ -24,6 +25,8 @@ if ($isLoggedIn) {
         BookingUpdates::sync($db,$memberId);
         $pendingWorkspaceCounts=(new Booking($db))->pendingByWorkspace($memberId,BookingRules::now());
         $pendingOwnerCount=array_sum($pendingWorkspaceCounts);
+        $q=$db->prepare("SELECT COUNT(*) FROM moderation_cases WHERE target_id=? AND category='no_show' AND state='confirmed' AND reviewed_at>=DATE_SUB(NOW(),INTERVAL 30 DAY)");
+        $q->execute([$memberId]); $moderationWarnings=(int)$q->fetchColumn();
     } catch (Throwable $exception) {
         error_log('Booking notifications unavailable: '.get_class($exception));
     }
@@ -54,6 +57,7 @@ $baseUrl = '/SynergySpace/public';
     <?php if (($pageStylesheet ?? '') === 'admin.css'): ?>
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/admin.css">
     <?php endif; ?>
+    <?php if (!empty($moderationStyles) || ($pageStylesheet??'')==='admin.css'): ?><link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/moderation.css?v=1"><?php endif; ?>
 </head>
 <body>
 
@@ -82,6 +86,7 @@ $baseUrl = '/SynergySpace/public';
                 <?php if ($isAdmin): ?>
                     <a class="nav-login admin-link" href="<?= $baseUrl ?>/admin/index.php">Admin</a>
                 <?php endif; ?>
+                <a class="nav-login" href="<?= $baseUrl ?>/trust-safety.php">Safety<?php if($moderationWarnings): ?> <span class="booking-count" aria-label="<?= $moderationWarnings ?> confirmed missed bookings"><?= $moderationWarnings ?></span><?php endif; ?></a>
                 <a class="nav-login" href="<?= $baseUrl ?>/profile.php">My profile</a>
                 <form method="POST" action="<?= $baseUrl ?>/logout.php" class="nav-logout">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthSession::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">

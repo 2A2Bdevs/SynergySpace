@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../Models/AdminUser.php';
+require_once __DIR__ . '/ModerationService.php';
 require_once __DIR__ . '/../Models/UserDeletion.php';
 require_once __DIR__ . '/../Middleware/AdminMiddleware.php';
 
@@ -73,15 +74,18 @@ class AdminUserService
         }
         $manageable = (int) $target['user_id'] !== $this->actorId && (int) $target['is_admin'] !== 1;
         $plan = $manageable && EmailService::isLocalTesting() ? $this->deletion->collect($targetId) : null;
-        return ['user' => $target, 'manageable' => $manageable, 'plan' => $plan];
+        return ['user' => $target, 'manageable' => $manageable, 'plan' => $plan, 'restrictions'=>(new ModerationService($this->database))->history($targetId)];
     }
 
-    public function changeStatus(int $targetId, string $status): void
+    public function changeStatus(int $targetId, string $status, string $reason, ?int $days=null): void
     {
         $this->database->beginTransaction();
         try {
             $this->lockAccounts($targetId);
-            $this->users->setStatus($targetId, $status);
+            $moderation=new ModerationService($this->database);
+            if($status==='active') $moderation->activateLocked($targetId,$this->actorId,$reason);
+            elseif(in_array($status,['suspended','deleted'],true)) $moderation->applyRestriction($targetId,$this->actorId,$status==='deleted'?'deactivated':'suspended',$reason,$days);
+            else throw new DomainException('Invalid account status.');
             $this->database->commit();
         } catch (Throwable $exception) {
             if ($this->database->inTransaction()) {

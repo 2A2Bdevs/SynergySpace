@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../Models/User.php';
+require_once __DIR__ . '/ModerationService.php';
 require_once __DIR__ . '/../Models/UserProfile.php';
 require_once __DIR__ . '/../Models/Role.php';
 require_once __DIR__ . '/../Models/UserRole.php';
@@ -112,12 +113,17 @@ class AuthService
             );
         }
 
-        if (!password_verify($password, $user['password_hash']) || $user['account_status'] !== 'active') {
+        if (!password_verify($password, $user['password_hash'])) {
             throw new InvalidArgumentException(
                 'Invalid email or password.'
             );
         }
 
+        if($user['account_status']==='suspended'){
+            (new ModerationService($this->database))->reactivateDue((int)$user['user_id']);
+            $user=$this->userModel->findById((int)$user['user_id']);
+        }
+        if(!$user || ($user['account_status']!=='active' && !($user['account_status']==='suspended' && EmailService::verificationAccepted($user)))) throw new InvalidArgumentException('Invalid email or password.');
         return $user;
     }
 }
