@@ -32,7 +32,13 @@ final class BookingService
 
     private static function eligible(?array $user): bool
     {
-        return $user && $user['account_status']==='active' && EmailService::verificationAccepted($user);
+        if (!$user || $user['account_status']!=='active') return false;
+        if (EmailService::verificationAccepted($user)) return true;
+        // A trusted local CLI worker may process locally verified development accounts.
+        // HTTP requests continue to use the original verification restriction.
+        return PHP_SAPI==='cli' && EMAIL_MODE==='local' && defined('DB_HOST')
+            && in_array(DB_HOST,['127.0.0.1','localhost','::1'],true)
+            && !empty($user['email_verified_at']) && ($user['email_verification_method']??null)==='local';
     }
 
     public function accepting(array $workspace): bool
@@ -51,6 +57,7 @@ final class BookingService
         foreach ($days as &$day) {
             $day['capacity_segments']=BookingRules::segments($day['hours'],$byDate[$day['date']]??[],
                 (int)$workspace['capacity'],$day['date'],$now);
+            $day['minimum_party']=BookingRules::minimumParty((int)$workspace['capacity'],$day['date'],$now);
             $day['bookable']=$accepting && $this->bookable($workspace,$day['hours'],$day['capacity_segments'],$day['date'],$now);
         }
         unset($day);
@@ -86,10 +93,11 @@ final class BookingService
 
     private function bookable(array $workspace,array $hours,array $segments,string $date,DateTimeImmutable $now): bool
     {
-        if ($workspace['hourly_rate']!==null && self::windows($segments)) return true;
+        $minimum=BookingRules::minimumParty((int)$workspace['capacity'],$date,$now);
+        if ($workspace['hourly_rate']!==null && self::windows($segments,$minimum)) return true;
         $daily=self::dailyRange($hours);
         return $workspace['daily_rate']!==null && $daily!==null
-            && BookingRules::fits($segments,$daily['start_time'],$daily['end_time'],1);
+            && BookingRules::fits($segments,$daily['start_time'],$daily['end_time'],$minimum);
     }
 
     public function day(int $workspaceId,string $date,int $tenantId,DateTimeImmutable $now): array
@@ -102,8 +110,9 @@ final class BookingService
         $hours=WorkspaceSchedule::effectiveHours($date,$this->weekly->forWorkspace($workspaceId),$this->availability->forDates($workspaceId,$date,$date));
         $segments=BookingRules::segments($hours,$this->bookings->reservations($workspaceId,$date,$date),
             (int)$workspace['capacity'],$date,$now);
-        return ['workspace'=>$workspace,'hours'=>$hours,'segments'=>$segments,'date'=>$date,
-            'windows'=>self::windows($segments),'daily'=>self::dailyRange($hours),
+        $minimum=BookingRules::minimumParty((int)$workspace['capacity'],$date,$now);
+        return ['workspace'=>$workspace,'hours'=>$hours,'segments'=>$segments,'date'=>$date,'minimum_party'=>$minimum,
+            'windows'=>self::windows($segments,$minimum),'daily'=>self::dailyRange($hours),
             'bookable'=>$this->bookable($workspace,$hours,$segments,$date,$now)];
     }
 
@@ -120,6 +129,8 @@ final class BookingService
         BookingRules::futureDate($date,$now);
         if (!in_array($type,['hourly','daily'],true)) throw new InvalidArgumentException('Choose an available rate.');
         if ($party<1 || $party>(int)$workspace['capacity']) throw new InvalidArgumentException('Choose a group size within the workspace capacity.');
+        $minimum=BookingRules::minimumParty((int)$workspace['capacity'],$date,$now);
+        if ($party<$minimum) throw new DomainException('Reservations 30 or more days ahead require at least '.$minimum.' people (one third of capacity, rounded up). Choose more people or a nearer date.');
         $id=(int)$workspace['workspace_id'];
         $rate=BookingRules::rateCents($workspace[$type.'_rate']);
         if ($rate===null) throw new DomainException('This rate is not offered.');
@@ -147,11 +158,20 @@ final class BookingService
             'rate_cents'=>$rate,'amount'=>BookingRules::amount($rate,$minutes,$party,$type)];
     }
 
-    public function quote(int $tenantId,int $workspaceId,string $date,string $type,string $start,string $end,int $party,string $notes): array
+    private function validatePaymentChoice(string $choice): void
     {
+        if ($choice==='venue') return;
+        if ($choice!=='online_demo' || !EmailService::isLocalTesting()) {
+            throw new DomainException('Online demo payment is available only on the local development site.');
+        }
+    }
+
+    public function quote(int $tenantId,int $workspaceId,string $date,string $type,string $start,string $end,int $party,string $notes,string $paymentChoice='venue'): array
+    {
+        $this->validatePaymentChoice($paymentChoice);
         $workspace=$this->workspace($workspaceId);
         if (!$workspace || !$this->accepting($workspace) || (int)$workspace['owner_id']===$tenantId) throw new DomainException('This listing is not accepting your booking request.');
-        return $this->calculate($workspace,$tenantId,$date,$type,$start,$end,$party,BookingRules::now(),false)+['notes'=>$this->notes($notes)];
+        return $this->calculate($workspace,$tenantId,$date,$type,$start,$end,$party,BookingRules::now(),false)+['notes'=>$this->notes($notes),'payment_choice'=>$paymentChoice];
     }
 
     /** Lock participants in ID order, then the workspace. Same workspace row lock as Phase 5. */
@@ -173,37 +193,56 @@ final class BookingService
         }
     }
 
-    public function create(int $tenantId,int $workspaceId,string $date,string $type,string $start,string $end,int $party,string $notes,string $expected): int
+    public function create(int $tenantId,int $workspaceId,string $date,string $type,string $start,string $end,int $party,string $notes,string $expected,string $paymentChoice='venue'): int
     {
+        $this->validatePaymentChoice($paymentChoice);
         $initial=$this->workspace($workspaceId);
         if (!$initial) throw new DomainException('Workspace not found.');
         $ownerId=(int)$initial['owner_id'];
         if ($ownerId===$tenantId) throw new DomainException('You cannot book your own workspace.');
         $notes=$this->notes($notes);
-        return $this->transaction($tenantId,$workspaceId,[$ownerId],function(array $workspace,array $users,DateTimeImmutable $now) use ($ownerId,$tenantId,$workspaceId,$date,$type,$start,$end,$party,$notes,$expected): int {
+        return $this->transaction($tenantId,$workspaceId,[$ownerId],function(array $workspace,array $users,DateTimeImmutable $now) use ($ownerId,$tenantId,$workspaceId,$date,$type,$start,$end,$party,$notes,$expected,$paymentChoice): int {
             if ((int)$workspace['owner_id']!==$ownerId || $workspace['status']!=='published' || !self::eligible($users[$ownerId]??null)) throw new DomainException('The workspace is no longer accepting requests.');
             $quote=$this->calculate($workspace,$tenantId,$date,$type,$start,$end,$party,$now,true);
             if ($quote['amount']!==$expected || substr($quote['start'],0,5)!==$start || substr($quote['end'],0,5)!==$end) {
                 throw new DomainException('The rate or opening hours changed. Review the new booking details before confirming.');
             }
-            return $this->bookings->insert($tenantId,$workspaceId,$quote,$notes);
+            return $this->bookings->insert($tenantId,$workspaceId,$quote,$notes,$paymentChoice);
         });
     }
 
-    public function change(int $actor,int $bookingId,bool $asOwner,string $action): void
+    public function change(int $actor,int $bookingId,bool $asOwner,string $action,bool $automatic=false): void
     {
-        if (!in_array($action,['approve','reject','cancel'],true)) throw new InvalidArgumentException('Unknown booking action.');
+        if ($automatic && (!$asOwner || $action!=='approve')) throw new InvalidArgumentException('Invalid automatic action.');
+        if (!in_array($action,['approve','reject','cancel','pay_demo'],true)) throw new InvalidArgumentException('Unknown booking action.');
         $initial=$this->bookings->find($bookingId);
         if (!$initial) throw new DomainException('Booking not found or access denied.');
         $workspaceId=(int)$initial['workspace_id']; $tenantId=(int)$initial['tenant_id'];
         $initialWorkspace=$this->workspace($workspaceId);
         if (!$initialWorkspace || ($asOwner?(int)$initialWorkspace['owner_id']!==$actor:$tenantId!==$actor)) throw new DomainException('Booking not found or access denied.');
         $ownerId=(int)$initialWorkspace['owner_id'];
-        $this->transaction($actor,$workspaceId,[$tenantId,$ownerId],function(array $workspace,array $users,DateTimeImmutable $now) use ($actor,$bookingId,$workspaceId,$tenantId,$ownerId,$asOwner,$action): void {
+        $this->transaction($actor,$workspaceId,[$tenantId,$ownerId],function(array $workspace,array $users,DateTimeImmutable $now) use ($actor,$bookingId,$workspaceId,$tenantId,$ownerId,$asOwner,$action,$automatic): void {
             $row=$this->bookings->find($bookingId,true);
             if (!$row || (int)$row['workspace_id']!==$workspaceId || (int)$row['tenant_id']!==$tenantId
                 || (int)$workspace['owner_id']!==$ownerId || ($asOwner?$ownerId!==$actor:$tenantId!==$actor)) throw new DomainException('Booking not found or access denied.');
             $status=BookingRules::status($row,$now);
+            if ($automatic && !BookingRules::autoApprovalDue($row,$now)) throw new DomainException('Request is not eligible for automatic approval yet.');
+            if ($action==='pay_demo') {
+                $this->validatePaymentChoice('online_demo');
+                if ($asOwner || $status!=='approved' || !BookingRules::awaitingPayment($row)
+                    || BookingRules::paymentExpired($row,$now) || $workspace['status']!=='published'
+                    || !self::eligible($users[$ownerId]??null)) throw new DomainException('This demo payment is unavailable or its deadline has passed.');
+                $this->bookings->demoPaid($row,$now);
+                return;
+            }
+            if ($action==='cancel' && !$asOwner && !BookingRules::tenantCanCancel($row,$now)) {
+                throw new DomainException('The tenant cancellation deadline has passed. Contact the owner for assistance.');
+            }
+            if ($action==='cancel' && in_array($status,['pending','approved'],true)
+                && (!$asOwner || $status==='approved') && $row['payment_choice']==='online_demo') {
+                $this->bookings->cancelDemo($row);
+                return;
+            }
             if ($row['payment_status']!=='unpaid') throw new DomainException('This booking has a payment record/status that must be resolved before changing it.');
             // Explicit future-state transitions only. Past pending requests read as expired.
             if ($action==='cancel' && in_array($status,['pending','approved'],true) && (!$asOwner || $status==='approved')) {
@@ -211,7 +250,7 @@ final class BookingService
             } elseif ($asOwner && $status==='pending' && $action==='reject') {
                 $next='rejected';
             } elseif ($asOwner && $status==='pending' && $action==='approve') {
-                if ($workspace['status']!=='published' || !self::eligible($users[$tenantId]??null)) throw new DomainException('The tenant or workspace is no longer eligible.');
+                if ($tenantId===$ownerId || $workspace['status']!=='published' || !self::eligible($users[$tenantId]??null)) throw new DomainException('The tenant or workspace is no longer eligible.');
                 // The stored price is fixed at request time. Revalidate time/capacity independently of current price.
                 $hours=WorkspaceSchedule::effectiveHours($row['booking_date'],$this->weekly->forWorkspace($workspaceId),
                     $this->availability->forDates($workspaceId,$row['booking_date'],$row['booking_date']));
@@ -226,10 +265,31 @@ final class BookingService
                         throw new DomainException('The tenant has another overlapping booking. Reject this request.');
                     }
                 }
-                $next='approved';
+                $deadline=$row['payment_choice']==='online_demo'?BookingRules::paymentDeadline($row,$now):null;
+                $this->bookings->approve($row,$deadline);
+                return;
             } else throw new DomainException('This action is no longer available for the booking.');
             $this->bookings->setStatus($bookingId,$row['booking_status'],$next);
         });
+    }
+
+    /** Approve eligible pending requests through the same locked path as manual approval.
+     * Invalid or concurrently changed requests remain untouched; retry on a later run. */
+    public function autoApproveDue(?int $memberId=null): array
+    {
+        $counts=['payment_rejected'=>$this->bookings->expirePayments(BookingRules::now(),$memberId),'auto_approved'=>0,'auto_skipped'=>0];
+        foreach ($this->bookings->dueRequests(BookingRules::now(),$memberId) as $candidate) {
+            try {
+                $this->change((int)$candidate['owner_id'],(int)$candidate['booking_id'],true,'approve',true);
+                $counts['auto_approved']++;
+            } catch (DomainException $e) {
+                $counts['auto_skipped']++;
+            } catch (Throwable $e) {
+                $counts['auto_skipped']++;
+                error_log('Automatic booking approval failed: '.get_class($e));
+            }
+        }
+        return $counts;
     }
 
     public function listing(int $userId,bool $owner,string $filter,int $workspace,int $page): array

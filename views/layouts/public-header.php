@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../app/Middleware/AdminMiddleware.php';
+require_once __DIR__ . '/../../app/Helpers/BookingUpdates.php';
 
 AuthSession::start();
 $pageTitle = $pageTitle ?? 'SynergySpace';
@@ -14,6 +15,19 @@ try {
     error_log('SynergySpace session check failed: ' . get_class($exception));
     $isLoggedIn = false;
 }
+$pendingWorkspaceCounts = [];
+$pendingOwnerCount = 0;
+if ($isLoggedIn) {
+    try {
+        $memberId=(int)$currentUser['user_id'];
+        $db=getDatabaseConnection();
+        BookingUpdates::sync($db,$memberId);
+        $pendingWorkspaceCounts=(new Booking($db))->pendingByWorkspace($memberId,BookingRules::now());
+        $pendingOwnerCount=array_sum($pendingWorkspaceCounts);
+    } catch (Throwable $exception) {
+        error_log('Booking notifications unavailable: '.get_class($exception));
+    }
+}
 $baseUrl = '/SynergySpace/public';
 ?>
 <!DOCTYPE html>
@@ -24,6 +38,7 @@ $baseUrl = '/SynergySpace/public';
     <meta name="description" content="Find flexible workspaces, connect with professionals and build projects together.">
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/main.css">
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/booking-notices.css?v=1">
     <?php if (($pageStylesheet ?? '') === 'auth.css'): ?>
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/auth.css">
     <?php endif; ?>
@@ -34,7 +49,7 @@ $baseUrl = '/SynergySpace/public';
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/workspace-royal.css?v=1">
     <?php endif; ?>
     <?php if (!empty($bookingStyles)): ?>
-        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/booking.css?v=1">
+        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/booking.css?v=3">
     <?php endif; ?>
     <?php if (($pageStylesheet ?? '') === 'admin.css'): ?>
         <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/admin.css">
@@ -58,7 +73,7 @@ $baseUrl = '/SynergySpace/public';
             <?php if (!$isLoggedIn): ?><a href="<?= $baseUrl ?>/index.php#how-it-works">How it works</a><?php endif; ?>
             <?php if ($isLoggedIn): ?>
                 <a href="<?= $baseUrl ?>/my-bookings.php">My bookings</a>
-                <a href="<?= $baseUrl ?>/my-workspaces.php">My workspaces</a>
+                <a class="booking-nav-link" href="<?= $baseUrl ?>/my-workspaces.php">My workspaces<?php if ($pendingOwnerCount>0): ?> <span class="booking-count" aria-label="<?= $pendingOwnerCount ?> pending booking requests"><?= $pendingOwnerCount>99?'99+':$pendingOwnerCount ?></span><?php endif; ?></a>
             <?php endif; ?>
         </nav>
 

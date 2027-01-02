@@ -10,8 +10,14 @@ require __DIR__ . '/../layouts/public-header.php';
   <div class="container ws-container">
     <div class="ws-heading">
       <div><h1>My workspaces</h1><p>Manage your listings, photos, amenities and operating hours.</p></div>
-      <div class="ws-actions"><a class="button button-secondary" href="<?= $baseUrl ?>/booking-requests.php">Booking requests</a><a class="button button-primary" href="<?= $baseUrl ?>/create-workspace.php">+ Create workspace</a></div>
+      <div class="ws-actions"><a class="button button-secondary" href="<?= $baseUrl ?>/booking-requests.php">Booking requests<?php if ($pendingOwnerCount>0): ?> <span class="booking-count"><?= $pendingOwnerCount ?></span><?php endif; ?></a><a class="button button-primary" href="<?= $baseUrl ?>/create-workspace.php">+ Create workspace</a></div>
     </div>
+    <?php if ($pendingOwnerCount>0): ?>
+      <div class="booking-owner-alert" role="status">
+        <div><strong><?= $pendingOwnerCount ?> pending booking <?= $pendingOwnerCount===1?'request':'requests' ?></strong><p>Review requests before their 30-minute automatic approval deadline.</p></div>
+        <a class="button button-primary" href="<?= $baseUrl ?>/booking-requests.php?status=pending">Review requests</a>
+      </div>
+    <?php endif; ?>
     <?php if (!$workspaces): ?>
       <section class="ws-panel ws-empty">
         <h2>No workspaces yet</h2>
@@ -21,7 +27,7 @@ require __DIR__ . '/../layouts/public-header.php';
     <?php else: ?>
       <div class="ws-list">
         <?php foreach ($workspaces as $workspace): ?>
-          <?php $id = (int) $workspace['workspace_id']; ?>
+          <?php $id = (int) $workspace['workspace_id']; $pendingHere=$pendingWorkspaceCounts[$id]??0; ?>
           <article class="ws-panel ws-listing">
             <span class="ws-chip <?= $workspace['status'] === 'published' ? 'ws-green' : 'ws-neutral' ?>"><?= $e(ucfirst($workspace['status'])) ?></span>
             <h2><?= $e($workspace['title']) ?></h2>
@@ -29,7 +35,7 @@ require __DIR__ . '/../layouts/public-header.php';
             <p class="ws-description"><?= $e($workspace['description']) ?></p>
             <div class="ws-actions">
               <a class="button button-primary" href="<?= $baseUrl ?>/workspace-settings.php?workspace_id=<?= $id ?>">Manage amenities &amp; hours</a>
-              <a class="button button-secondary" href="<?= $baseUrl ?>/booking-requests.php?workspace_id=<?= $id ?>">Booking requests</a>
+              <a class="button button-secondary" href="<?= $baseUrl ?>/booking-requests.php?workspace_id=<?= $id ?>">Booking requests<?php if ($pendingHere>0): ?> <span class="booking-count"><?= $pendingHere ?></span><?php endif; ?></a>
               <a class="button button-secondary" href="<?= $baseUrl ?>/workspace-images.php?workspace_id=<?= $id ?>">Photos</a>
               <a class="ws-link" href="<?= $baseUrl ?>/workspace-details.php?id=<?= $id ?>">View listing ↗</a>
             </div>

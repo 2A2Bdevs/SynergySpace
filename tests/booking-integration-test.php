@@ -60,12 +60,51 @@ try {
     checkIntegration($service->listing($owner,true,'approved',$w,1)['filtered']===1,'owner list');
     checkIntegration($service->listing($c,false,'approved',0,1)['filtered']===1,'tenant list');
     checkIntegration($service->listing($b,false,'approved',0,1)['filtered']===0,'history isolation');
+    $fresh=$make($a,$w2,'09:00','10:00',1);
+    $due=$make($b,$w2,'10:00','11:00',1);
+    $service->change($c,$four,false,'cancel');
+    $rejected=$make($c,$w2,'10:00','11:00',1);
+    $service->change($owner,$rejected,true,'reject');
+    $db->prepare('UPDATE bookings SET created_at=DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 31 MINUTE) WHERE booking_id IN (?,?)')->execute([$due,$rejected]);
+    checkIntegration(($model->pendingByWorkspace($owner,BookingRules::now())[$w2]??0)===2,'owner notification count');
+    checkIntegration($model->pendingByWorkspace($a,BookingRules::now())===[],'unrelated owner has no counts');
+    $auto=$service->autoApproveDue($owner);
+    checkIntegration($auto['auto_approved']===1,'only overdue eligible request approved');
+    checkIntegration($model->find($due)['booking_status']==='approved','automatic persisted approval');
+    checkIntegration($model->find($fresh)['booking_status']==='pending','fresh request remains pending');
+    checkIntegration($model->find($rejected)['booking_status']==='rejected','rejected never revived');
+    checkIntegration(($model->pendingByWorkspace($owner,BookingRules::now())[$w2]??0)===1,'badge decreases');
+    checkIntegration($service->autoApproveDue($owner)['auto_approved']===0,'automatic approval idempotent');
+    $db->prepare('UPDATE bookings SET created_at=DATE_SUB(CURRENT_TIMESTAMP,INTERVAL 31 MINUTE) WHERE booking_id=?')->execute([$fresh]);
+    $db->prepare("UPDATE users SET account_status='suspended' WHERE user_id=?")->execute([$a]);
+    checkIntegration($service->autoApproveDue($owner)['auto_approved']===0,'suspended tenant not approved');
+    checkIntegration($model->find($fresh)['booking_status']==='pending','ineligible request stays pending');
+    $demoMake=function(int $user,string $start,string $end)use($service,$date,$w2):int {
+        $q=$service->quote($user,$w2,$date,'hourly',$start,$end,1,'Demo test','online_demo');
+        return $service->create($user,$w2,$date,'hourly',$start,$end,1,'Demo test',$q['amount'],'online_demo');
+    };
+    $demo=$demoMake($b,'12:00','13:00');
+    $service->change($owner,$demo,true,'approve');
+    checkIntegration($model->find($demo)['payment_status']==='pending','demo awaiting payment');
+    $service->change($b,$demo,false,'pay_demo');
+    checkIntegration($model->find($demo)['payment_status']==='paid','demo payment');
+    mustReject(fn()=>$service->change($b,$demo,false,'pay_demo'),'duplicate payment');
+    $service->change($b,$demo,false,'cancel');
+    checkIntegration($model->find($demo)['payment_status']==='refunded','demo cancellation refund');
+    $expiredDemo=$demoMake($c,'13:00','14:00');
+    $service->change($owner,$expiredDemo,true,'approve');
+    $db->prepare('UPDATE bookings SET payment_due_epoch=? WHERE booking_id=?')->execute([time()-1,$expiredDemo]);
+    $service->autoApproveDue($owner);
+    checkIntegration($model->find($expiredDemo)['booking_status']==='rejected','unpaid demo rejected');
+    mustReject(fn()=>$service->change($c,$expiredDemo,false,'pay_demo'),'late payment rejected');
+    $make($b,$w2,'13:00','14:00',3);
     echo "PASS: booking integration fixtures, capacity, pricing, authorization, schedule protection and status transitions.\n";
 } catch(Throwable $e) { fwrite(STDERR,$e->getMessage().PHP_EOL); $failure=true; }
 finally {
     if ($db) {
         try {
             foreach ($spaces as $id) {
+                $db->prepare('DELETE p FROM payments p JOIN bookings b ON b.booking_id=p.booking_id WHERE b.workspace_id=?')->execute([$id]);
                 $db->prepare('DELETE FROM bookings WHERE workspace_id=?')->execute([$id]);
                 $db->prepare('DELETE FROM workspaces WHERE workspace_id=?')->execute([$id]);
             }

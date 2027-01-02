@@ -8,5 +8,5 @@ try {
 } catch (Throwable $exception) {
     error_log('Booking page failed: ' . get_class($exception));
     http_response_code(500);
-    echo 'Could not load the booking page. Check the Phase 6 database migration and try again.';
+    echo 'Could not load the booking page. Check the Phase 6 and 6C database migrations and try again.';
 }

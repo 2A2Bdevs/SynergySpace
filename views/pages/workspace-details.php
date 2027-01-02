@@ -98,6 +98,7 @@ require __DIR__ . '/../layouts/public-header.php';
             <?php require __DIR__ . '/../components/workspace-selected-day.php'; ?>
             <div class="booking-availability">
               <h3>Remaining places</h3>
+              <?php if (!empty($selectedDay['minimum_party'])): ?><p class="roy-help">Minimum group: <?= (int)$selectedDay['minimum_party'] ?>. Reservations 30+ calendar days ahead require at least one-third of capacity, rounded up.</p><?php endif; ?>
               <?php if (!empty($selectedDay['capacity_segments'])): ?>
                 <ul class="booking-segments">
                   <?php foreach ($selectedDay['capacity_segments'] as $part): ?>

@@ -24,7 +24,7 @@ class AdminUser
         return "
             EXISTS(SELECT 1 FROM workspaces w WHERE w.owner_id = u.user_id AND w.status = 'published') AS is_owner,
             EXISTS(SELECT 1 FROM bookings b WHERE b.tenant_id = u.user_id
-                   AND b.booking_status IN ('approved','active','completed')) AS is_tenant,
+                   AND b.booking_status IN ('approved','active','completed') AND (b.payment_choice<>'online_demo' OR b.payment_status='paid')) AS is_tenant,
             (EXISTS(SELECT 1 FROM user_profiles up WHERE up.user_id = u.user_id)
              AND EXISTS(SELECT 1 FROM user_skills us WHERE us.user_id = u.user_id)
              AND (EXISTS(SELECT 1 FROM projects p WHERE p.owner_id = u.user_id)
