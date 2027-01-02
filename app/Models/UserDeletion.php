@@ -121,6 +121,8 @@ class UserDeletion
         }
         $ids['notifications'] = $this->ids('notifications', 'notification_id', self::orScope(...$notificationScopes), $lock);
 
+        $ids['moderation_cases']=$this->ids('moderation_cases','case_id',self::orScope(self::inScope('reporter_id',$user),self::inScope('target_id',$user),$workspace,$booking),$lock);
+        $ids['moderation_restrictions']=$this->ids('moderation_restrictions','restriction_id',self::inScope('user_id',$user),$lock);
         $counts = [];
         foreach ($ids as $table => $values) {
             $counts[$table] = count($values);
@@ -192,6 +194,8 @@ class UserDeletion
                 'user_profiles.user_id' => 'CASCADE', 'user_roles.user_id' => 'CASCADE',
                 'user_skills.user_id' => 'CASCADE', 'user_interests.user_id' => 'CASCADE',
                 'user_email_verifications.user_id' => 'CASCADE',
+                'moderation_cases.reporter_id'=>'CASCADE','moderation_cases.target_id'=>'CASCADE','moderation_cases.reviewed_by'=>'SET NULL',
+                'moderation_restrictions.user_id'=>'CASCADE','moderation_restrictions.actor_id'=>'SET NULL','moderation_restrictions.closed_by'=>'SET NULL',
                 'workspaces.owner_id' => null, 'bookings.tenant_id' => null,
                 'payments.confirmed_by' => 'SET NULL',
                 'connections.user_one_id' => null, 'connections.user_two_id' => null,
@@ -205,13 +209,15 @@ class UserDeletion
             'workspaces' => [
                 'workspace_images.workspace_id' => 'CASCADE', 'workspace_amenities.workspace_id' => 'CASCADE',
                 'workspace_availability.workspace_id' => 'CASCADE', 'workspace_opening_hours.workspace_id' => 'CASCADE',
-                'bookings.workspace_id' => null,
+                'bookings.workspace_id' => null, 'moderation_cases.workspace_id'=>'CASCADE',
                 'connections.workspace_id' => null, 'reviews.workspace_id' => null
             ],
             'bookings' => [
-                'payments.booking_id' => null, 'connections.booking_one_id' => null,
+                'payments.booking_id' => null, 'moderation_cases.booking_id'=>'CASCADE', 'connections.booking_one_id' => null,
                 'connections.booking_two_id' => null, 'reviews.booking_id' => null
             ],
+            'moderation_cases'=>['moderation_restrictions.case_id'=>'SET NULL'],
+            'moderation_restrictions'=>[],
             'conversations' => [
                 'conversation_members.conversation_id' => 'CASCADE', 'messages.conversation_id' => null
             ],
@@ -267,6 +273,8 @@ class UserDeletion
             'recommendations' => 'recommendation_id',
             'reviews' => 'review_id',
             'connections' => 'connection_id',
+            'moderation_restrictions'=>'restriction_id',
+            'moderation_cases'=>'case_id',
             'payments' => 'payment_id',
             'bookings' => 'booking_id',
             'messages' => 'message_id',

@@ -30,17 +30,19 @@ class AdminUserController
                 throw new InvalidArgumentException('Invalid user ID.');
             }
             $action = $this->postString('action');
+            $reason=$this->postString('reason');
+            $duration=$this->postString('duration');
             switch ($action) {
                 case 'activate':
-                    $this->service->changeStatus($targetId, 'active');
-                    $message = 'Account activated. Previously closed listings remain inactive.';
+                    $this->service->changeStatus($targetId, 'active',$reason);
+                    $message = 'Account activated. Verified published listings become visible again; held and inactive listings stay hidden.';
                     break;
                 case 'suspend':
-                    $this->service->changeStatus($targetId, 'suspended');
-                    $message = 'Account suspended and published workspaces deactivated.';
+                    $this->service->changeStatus($targetId, 'suspended',$reason,$duration==='indefinite'?null:(in_array($duration,['1','7','30'],true)?(int)$duration:throw new InvalidArgumentException('Choose a suspension duration.')));
+                    $message = 'Account suspended. Listings hidden; history preserved.';
                     break;
                 case 'deactivate':
-                    $this->service->changeStatus($targetId, 'deleted');
+                    $this->service->changeStatus($targetId, 'deleted',$reason);
                     $message = 'Account deactivated. Its database history has been preserved.';
                     break;
                 case 'purge':

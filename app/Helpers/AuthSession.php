@@ -84,9 +84,14 @@ class AuthSession
     {
         self::start();
         session_regenerate_id(true);
+        require_once __DIR__.'/../../config/database.php';
+        $q=getDatabaseConnection()->prepare('SELECT COALESCE(MAX(restriction_id),0) FROM moderation_restrictions WHERE user_id=?');
+        $q->execute([(int)$user['user_id']]);
+        $version=(int)$q->fetchColumn();
         $_SESSION = [
             'user_id' => (int) $user['user_id'],
             'verified_member' => true,
+            'restriction_version' => $version,
             'email' => (string) $user['email']
         ];
     }

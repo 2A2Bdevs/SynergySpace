@@ -25,7 +25,7 @@ try {
     [$owner,$a,$b,$c]=$users;
     $date=BookingRules::now()->modify('+2 days')->format('Y-m-d');
     for($i=0;$i<2;$i++) {
-        $spaces[]=addFixture($db,"INSERT INTO workspaces (owner_id,title,description,workspace_type,address,city,hourly_rate,daily_rate,capacity,status) VALUES (?,?,'Test','room','Test','Test',1.50,10.00,3,'published')",[$owner,"Phase6 test $suffix $i"]);
+        $spaces[]=addFixture($db,"INSERT INTO workspaces (owner_id,title,description,workspace_type,address,city,hourly_rate,daily_rate,capacity,status,verification_status) VALUES (?,?,'Test','room','Test','Test',1.50,10.00,3,'published','verified')",[$owner,"Phase6 test $suffix $i"]);
         addFixture($db,'INSERT INTO workspace_opening_hours (workspace_id,day_of_week,effective_from,start_time,end_time) VALUES (?,?,?,?,?)',[$spaces[$i],(int)WorkspaceSchedule::date($date)->format('N'),$date,'09:00:00','17:00:00']);
     }
     [$w,$w2]=$spaces; $service=new BookingService($db); $model=new Booking($db);

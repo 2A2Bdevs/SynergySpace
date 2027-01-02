@@ -1,7 +1,7 @@
 <?php
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $labels = [
-    'users' => 'User account',
+    'users' => 'User account', 'moderation_cases'=>'Moderation reports', 'moderation_restrictions'=>'Restriction history',
     'user_profiles' => 'Profiles',
     'user_roles' => 'Role assignments',
     'user_skills' => 'Skill associations',
@@ -34,6 +34,7 @@ $labels = [
         <nav>
             <a class="admin-nav" href="index.php">Overview</a>
             <a class="admin-nav active" href="users.php">Manage users</a>
+            <a class="admin-nav" href="moderation.php">Trust &amp; safety</a>
             <a class="admin-nav" href="../index.php">Return to website</a>
         </nav>
         <div class="admin-sidebar-note">Signed in as an administrator</div>
@@ -59,7 +60,7 @@ $labels = [
                     <h2><?= $escape($member['full_name'] ?: 'Unnamed user') ?></h2>
                     <p><?= $escape($member['email']) ?> · ID <?= (int) $member['user_id'] ?></p>
                 </div>
-                <span class="admin-badge status-<?= $escape($member['account_status']) ?>"><?= $escape(ucfirst($member['account_status'])) ?></span>
+                <span class="admin-badge status-<?= $escape($member['account_status']) ?>"><?= $escape(($member['account_status']==='deleted'?'Deactivated':ucfirst($member['account_status']))) ?></span>
                 <dl class="admin-details-grid">
                     <div><dt>Created</dt><dd><?= $escape($member['created_at']) ?></dd></div>
                     <div><dt>Email verification</dt><dd><?= $member['email_verified_at'] ? $escape($member['email_verification_method']) : 'Pending' ?></dd></div>
@@ -81,19 +82,25 @@ $labels = [
             <?php else: ?>
                 <section class="admin-panel">
                     <h2>Account status</h2>
-                    <p>Suspension and deactivation stop login, hide published workspace listings and preserve transaction history. Activation does not republish previously closed listings.</p>
+                    <p>Suspension is a moderation decision; deactivation is an indefinite account closure. Both hide listings and preserve history. Timed suspensions expire automatically. Verified published listings reappear after activation.</p>
                     <div class="admin-actions">
                         <?php foreach (['activate' => ['Activate', 'active'], 'suspend' => ['Suspend', 'suspended'], 'deactivate' => ['Deactivate', 'deleted']] as $action => [$label, $status]): ?>
                             <form method="POST" action="user.php?id=<?= (int) $member['user_id'] ?>">
                                 <input type="hidden" name="csrf_token" value="<?= $escape(AuthSession::csrfToken()) ?>">
                                 <input type="hidden" name="user_id" value="<?= (int) $member['user_id'] ?>">
                                 <input type="hidden" name="action" value="<?= $escape($action) ?>">
-                                <button class="button button-secondary" type="submit" <?= $member['account_status'] === $status ? 'disabled' : '' ?>><?= $escape($label) ?></button>
+                                <label>Reason <input name="reason" required maxlength="1000"></label>
+                                <?php if($action==='suspend'): ?><label>Duration <select name="duration"><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option><option value="indefinite">Indefinite</option></select></label><?php endif; ?>
+                                <button class="button button-secondary" type="submit" <?= $member['account_status'] === $status && $action!=='suspend' ? 'disabled' : '' ?>><?= $escape($label) ?></button>
                             </form>
                         <?php endforeach; ?>
                     </div>
                 </section>
 
+                <section class="admin-panel"><h2>Restriction history</h2>
+                    <?php foreach($details['restrictions'] as $r): ?><p><strong><?= $escape(ucfirst($r['kind'])) ?></strong> · <?= $escape($r['reason']) ?> · <?= $escape(date('Y-m-d H:i',(int)$r['started_epoch'])) ?> · <?= $r['closed_epoch']!==null?'Closed':($r['ends_epoch']===null?'Indefinite':'Until '.$escape(date('Y-m-d H:i',(int)$r['ends_epoch']))) ?></p><?php endforeach; ?>
+                    <?php if(!$details['restrictions']): ?><p>No recorded restrictions (legacy decisions may predate Phase 6D).</p><?php endif; ?>
+                </section>
                 <section class="admin-panel admin-danger" aria-labelledby="purge-heading">
                     <div class="admin-danger-title">
                         <h2 id="purge-heading">Permanent test-data deletion</h2>

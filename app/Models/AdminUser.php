@@ -91,7 +91,7 @@ class AdminUser
         foreach (['user_profiles', 'workspaces', 'bookings', 'projects', 'connections', 'messages', 'payments', 'reviews'] as $table) {
             $counts[$table] = (int) $this->database->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn();
         }
-        $counts['published_workspaces'] = (int) $this->database->query("SELECT COUNT(*) FROM workspaces WHERE status = 'published'")->fetchColumn();
+        $counts['published_workspaces'] = (int) $this->database->query("SELECT COUNT(*) FROM workspaces w JOIN users u ON u.user_id=w.owner_id WHERE w.status='published' AND w.verification_status='verified' AND u.account_status='active'")->fetchColumn();
         $counts['account_status'] = $this->database->query('SELECT account_status AS label, COUNT(*) AS total FROM users GROUP BY account_status ORDER BY account_status')->fetchAll();
         $counts['booking_status'] = (new Booking($this->database))->statusCounts(BookingRules::now());
         $counts['workspace_type'] = $this->database->query('SELECT workspace_type AS label, COUNT(*) AS total FROM workspaces GROUP BY workspace_type ORDER BY workspace_type')->fetchAll();

@@ -7,6 +7,7 @@ $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QU
         <nav>
             <a class="admin-nav" href="index.php">Overview</a>
             <a class="admin-nav active" href="users.php" aria-current="page">Manage users</a>
+            <a class="admin-nav" href="moderation.php">Trust &amp; safety</a>
             <a class="admin-nav" href="../index.php">Return to website</a>
         </nav>
         <div class="admin-sidebar-note">Signed in as an administrator</div>
@@ -44,7 +45,7 @@ $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QU
                                     <span class="admin-table-secondary"><?= $escape($member['email']) ?></span>
                                     <small class="admin-table-secondary">ID <?= (int) $member['user_id'] ?></small>
                                 </td>
-                                <td><span class="admin-badge status-<?= $escape($member['account_status']) ?>"><?= $escape(ucfirst($member['account_status'])) ?></span></td>
+                                <td><span class="admin-badge status-<?= $escape($member['account_status']) ?>"><?= $escape(($member['account_status']==='deleted'?'Deactivated':ucfirst($member['account_status']))) ?></span></td>
                                 <td>
                                     <?php if (!$member['email_verified_at']): ?>
                                         <span class="admin-badge status-pending">Pending</span>

@@ -43,7 +43,7 @@ final class BookingService
 
     public function accepting(array $workspace): bool
     {
-        return $workspace['status']==='published' && self::eligible($this->user((int)$workspace['owner_id']))
+        return $workspace['status']==='published' && ($workspace['verification_status']??'pending')==='verified' && self::eligible($this->user((int)$workspace['owner_id']))
             && ($workspace['hourly_rate']!==null || $workspace['daily_rate']!==null);
     }
 
@@ -202,7 +202,7 @@ final class BookingService
         if ($ownerId===$tenantId) throw new DomainException('You cannot book your own workspace.');
         $notes=$this->notes($notes);
         return $this->transaction($tenantId,$workspaceId,[$ownerId],function(array $workspace,array $users,DateTimeImmutable $now) use ($ownerId,$tenantId,$workspaceId,$date,$type,$start,$end,$party,$notes,$expected,$paymentChoice): int {
-            if ((int)$workspace['owner_id']!==$ownerId || $workspace['status']!=='published' || !self::eligible($users[$ownerId]??null)) throw new DomainException('The workspace is no longer accepting requests.');
+            if ((int)$workspace['owner_id']!==$ownerId || ($workspace['status']!=='published' || ($workspace['verification_status']??'pending')!=='verified') || !self::eligible($users[$ownerId]??null)) throw new DomainException('The workspace is no longer accepting requests.');
             $quote=$this->calculate($workspace,$tenantId,$date,$type,$start,$end,$party,$now,true);
             if ($quote['amount']!==$expected || substr($quote['start'],0,5)!==$start || substr($quote['end'],0,5)!==$end) {
                 throw new DomainException('The rate or opening hours changed. Review the new booking details before confirming.');
@@ -230,7 +230,7 @@ final class BookingService
             if ($action==='pay_demo') {
                 $this->validatePaymentChoice('online_demo');
                 if ($asOwner || $status!=='approved' || !BookingRules::awaitingPayment($row)
-                    || BookingRules::paymentExpired($row,$now) || $workspace['status']!=='published'
+                    || BookingRules::paymentExpired($row,$now) || ($workspace['status']!=='published' || ($workspace['verification_status']??'pending')!=='verified')
                     || !self::eligible($users[$ownerId]??null)) throw new DomainException('This demo payment is unavailable or its deadline has passed.');
                 $this->bookings->demoPaid($row,$now);
                 return;
@@ -250,7 +250,7 @@ final class BookingService
             } elseif ($asOwner && $status==='pending' && $action==='reject') {
                 $next='rejected';
             } elseif ($asOwner && $status==='pending' && $action==='approve') {
-                if ($tenantId===$ownerId || $workspace['status']!=='published' || !self::eligible($users[$tenantId]??null)) throw new DomainException('The tenant or workspace is no longer eligible.');
+                if ($tenantId===$ownerId || ($workspace['status']!=='published' || ($workspace['verification_status']??'pending')!=='verified') || !self::eligible($users[$tenantId]??null)) throw new DomainException('The tenant or workspace is no longer eligible.');
                 // The stored price is fixed at request time. Revalidate time/capacity independently of current price.
                 $hours=WorkspaceSchedule::effectiveHours($row['booking_date'],$this->weekly->forWorkspace($workspaceId),
                     $this->availability->forDates($workspaceId,$row['booking_date'],$row['booking_date']));

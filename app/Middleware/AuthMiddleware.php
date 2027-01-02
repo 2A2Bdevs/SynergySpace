@@ -23,6 +23,15 @@ class AuthMiddleware
             unset($_SESSION['user_id'], $_SESSION['email'], $_SESSION['verified_member']);
             return null;
         }
+        // Require a new login after any recorded restriction, even if an old browser
+        // session was never checked while the account was suspended.
+        $q=getDatabaseConnection()->prepare('SELECT COALESCE(MAX(restriction_id),0) FROM moderation_restrictions WHERE user_id=?');
+        $q->execute([(int)$user['user_id']]);
+        $last=$q->fetchColumn();
+        if((int)$last!==(int)($_SESSION['restriction_version']??0)){
+            unset($_SESSION['user_id'],$_SESSION['email'],$_SESSION['verified_member'],$_SESSION['restriction_version']);
+            return null;
+        }
         return $user;
     }
 

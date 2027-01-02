@@ -28,10 +28,13 @@ require __DIR__ . '/../layouts/public-header.php';
         <div>
           <div class="roy-meta"><?= $e(ucfirst($workspace['workspace_type'])) ?> <span>·</span> <?= $e($workspace['city']) ?></div>
           <h1><?= $e($workspace['title']) ?></h1>
+          <p><strong><?= $workspace['verification_status']==='verified'?'Verified listing':$e(ucfirst($workspace['verification_status']).' review status') ?></strong></p>
           <p><?= $e($workspace['address']) ?> · <?= (int) $workspace['capacity'] ?> people</p>
         </div>
         <?php if ($viewer && (int) $viewer['user_id'] === (int) $workspace['owner_id']): ?>
           <a class="roy-btn roy-btn-primary" href="<?= $baseUrl ?>/workspace-settings.php?workspace_id=<?= $id ?>">Manage listing</a>
+        <?php elseif($viewer && $workspace['verification_status']==='verified' && $workspace['owner_status']==='active'): ?>
+          <a class="roy-btn roy-btn-outline roy-small" href="<?= $baseUrl ?>/trust-safety.php?workspace_id=<?= $id ?>">Report listing</a>
         <?php endif; ?>
       </div>
 

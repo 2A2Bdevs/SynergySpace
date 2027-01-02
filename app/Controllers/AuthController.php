@@ -81,6 +81,12 @@ class AuthController
             AuthSession::requireCsrf();
             $user = $this->authService->login($this->post('email'), $this->post('password'));
 
+            if($user['account_status']==='suspended'){
+                AuthSession::start();
+                session_regenerate_id(true);
+                $_SESSION=['moderation_appeal_user'=>(int)$user['user_id'],'moderation_appeal_until'=>time()+900];
+                return $this->result('',true,'account-restriction.php');
+            }
             if (EmailService::verificationAccepted($user)) {
                 AuthSession::signIn($user);
                 return $this->result('', true, 'index.php');

@@ -302,7 +302,7 @@ $success = $result['success'] ?? false;
 
         <select id="status" name="status">
             <option value="draft">Save as draft</option>
-            <option value="published">Publish immediately</option>
+            <option value="published">Submit for administrator verification</option>
         </select>
 
         <button type="submit">
